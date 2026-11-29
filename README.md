@@ -124,3 +124,10 @@ Authentication rate limiting is available as a default-disabled local opt-in.
 See [the login/register limiter contract](docs/auth-rate-limiting.md) for thresholds,
 proxy trust, fail-closed behavior and test boundaries. It is not enabled in the
 hosted preview by this increment.
+
+## Background job learning foundation
+
+The local [Celery/Compose guide](docs/background-jobs.md) describes the separate
+broker and worker, a manual notification simulation, and its verification limits.
+Ticket creation is not yet connected to tasks; retry/idempotency and the outbox
+remain subsequent Week 20 work. No hosted worker is enabled.

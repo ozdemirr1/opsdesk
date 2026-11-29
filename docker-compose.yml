@@ -64,10 +64,40 @@ services:
       - /data
     networks: [data]
 
+  broker:
+    image: redis:8.2.11-bookworm
+    command: [redis-server, --appendonly, "yes", --appendfsync, everysec, --save, "", --maxmemory-policy, noeviction]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    volumes:
+      - broker_data:/data
+    networks: [jobs]
+
+  worker:
+    build: .
+    image: opsdesk:compose-dev
+    command: [celery, -A, "opsdesk.jobs.worker:app", worker, --loglevel=INFO, --pool=solo, --concurrency=1, --without-gossip, --without-mingle, --without-heartbeat]
+    environment:
+      OPSDESK_JOBS_BROKER_HOST: broker
+      OPSDESK_JOBS_QUEUE: opsdesk.notifications.demo
+    depends_on:
+      broker:
+        condition: service_healthy
+    # Logging-only task: no DB access or migration credentials at this stage.
+    networks: [jobs]
+    stop_grace_period: 20s
+
 networks:
+  jobs:
+    internal: true
   default: {}
   data:
     internal: true
 
 volumes:
   postgres_data: {}
+  broker_data: {}
