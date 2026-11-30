@@ -14,3 +14,5 @@ class JobSettings(BaseSettings):
         default="opsdesk.notifications.demo", pattern=r"^[a-zA-Z0-9_.-]{1,100}$"
     )
     socket_timeout_seconds: float = Field(default=3, ge=0.1, le=10)
+
+    enable_lab_tasks: bool = False

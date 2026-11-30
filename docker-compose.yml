@@ -80,7 +80,7 @@ services:
   worker:
     build: .
     image: opsdesk:compose-dev
-    command: [celery, -A, "opsdesk.jobs.worker:app", worker, --loglevel=INFO, --pool=solo, --concurrency=1, --without-gossip, --without-mingle, --without-heartbeat]
+    command: [celery, -A, "opsdesk.jobs.worker:app", worker, --loglevel=INFO, --pool=prefork, --concurrency=1, --without-gossip, --without-mingle, --without-heartbeat]
     environment:
       OPSDESK_JOBS_BROKER_HOST: broker
       OPSDESK_JOBS_QUEUE: opsdesk.notifications.demo

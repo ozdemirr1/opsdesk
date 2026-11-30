@@ -129,5 +129,6 @@ hosted preview by this increment.
 
 The local [Celery/Compose guide](docs/background-jobs.md) describes the separate
 broker and worker, a manual notification simulation, and its verification limits.
-Ticket creation is not yet connected to tasks; retry/idempotency and the outbox
+Ticket creation is not yet connected to tasks. An opt-in local failure lab now
+exercises bounded retry and prefork time limits; durable idempotency and the outbox
 remain subsequent Week 20 work. No hosted worker is enabled.

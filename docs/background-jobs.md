@@ -20,9 +20,9 @@ say `notification_simulated` and include task ID and worker PID, not email text.
 `jobs.worker:app` is the explicit worker/producer entry point. API startup does
 not import it or require broker configuration.
 
-Compose runs `worker` from the same image as the API, as UID 10001. Its solo pool
-executes one task at a time for this learning slice; this is not the final timeout
-or concurrency design. The logging-only worker has no DB credentials or migration
+Compose runs `worker` from the same image as the API, as UID 10001. The initial solo pool was replaced on 30 November by Linux prefork with
+concurrency 1, so task execution runs in a replaceable child process and supports
+soft/hard time limits. The logging-only worker has no DB credentials or migration
 dependency. Add migration gating before introducing DB-dependent task execution.
 
 `broker` is a separate Redis instance on the internal `jobs` network, with no
@@ -78,3 +78,72 @@ report; remote worker CI is planned for the later Week 20 CI slice.
 
 References: [Celery first steps](https://docs.celeryq.dev/en/stable/getting-started/first-steps-with-celery.html),
 [Celery configuration](https://docs.celeryq.dev/en/stable/userguide/configuration.html).
+
+## Planned 25 November — bounded retry and execution limits
+
+Added on 30 November. The ordinary notification task still only validates a
+synthetic ID and logs; it has no external dependency to retry. Synthetic failures
+are registered separately as `opsdesk.lab.notification_failure` only when
+`OPSDESK_JOBS_ENABLE_LAB_TASKS=true`. Production environment rejects this opt-in.
+Compose leaves it off by default. There is no API route exposing the lab.
+
+`TemporaryNotificationError` alone triggers up to three retries (four attempts).
+Exponential caps are 1, 2 and 4 seconds; full jitter selects a delay from zero to
+that cap. Real worker tests assert counts/outcomes, not a particular random delay.
+The same task ID correlates retry messages. Permanent/unknown scenarios and soft
+limit exceptions are not retried. Exhaustion logs `lab_exhausted` and raises the
+original temporary error. With no result backend, failure is observable in logs,
+not a persisted failed-job record. Durable outcomes are the next learning slice.
+
+The broker connection/socket wait is 3 seconds. Normal tasks have a 5-second soft
+and 10-second hard limit. Lab tasks override those to 2/4 seconds for a short
+controlled experiment. These per-execution limits exclude queue wait and retry
+countdowns; they are not an end-to-end deadline. Prefork in the Linux container
+supports these limits; the previous solo demo did not establish time-limit support.
+A soft limit raises an exception inside the child; a hard limit kills that child.
+Use operation-specific I/O timeouts first. Hard termination is a last boundary and
+cannot guarantee cleanup or rollback of external side effects.
+
+The deliberately blocking scenarios exist only in the lab module. `soft_timeout`
+propagates the soft-limit exception. `hard_timeout` deliberately ignores it so the
+hard limit can be observed; ordinary application tasks must not copy this pattern.
+Early acknowledgement remains unchanged: these experiments do not claim lost-work
+recovery, idempotency or automatic redelivery after termination. CI job timeout is
+a separate whole-job bound; real worker CI remains later Week 20 work.
+
+### Repeat only the isolated synthetic scenarios
+
+After building the worker image, start the broker and launch a dedicated lab worker
+with a unique queue (existing Compose configuration is required):
+
+```bash
+docker compose up -d --wait --wait-timeout 45 broker
+lab_worker="week20-retry-$(date +%s)"
+lab_queue="$lab_worker"
+docker compose run -d --no-deps --name "$lab_worker" \
+  -e OPSDESK_JOBS_ENABLE_LAB_TASKS=true \
+  -e OPSDESK_JOBS_QUEUE="$lab_queue" worker
+docker logs --tail 30 "$lab_worker"
+```
+
+Wait for the worker's ready line. Send one scenario at a time, preserving the task
+ID and inspecting its terminal log before sending another:
+
+```bash
+docker exec "$lab_worker" python -c 'from opsdesk.jobs.worker import app; from opsdesk.jobs.lab_tasks import LAB_TASK; print(app.send_task(LAB_TASK, args=["eventual_success"]).id)'
+docker logs --tail 80 "$lab_worker"
+```
+
+Scenarios: eventual_success (3 attempts, 2 retries), permanent (1/0), exhausted
+(4/3), soft_timeout (1/0) and hard_timeout (1/0). After the hard-limit evidence,
+send eventual_success again to verify replacement-child progress. Do not use
+queue length alone as success evidence. This worker has no DB access or email
+side effects. Stop without deleting resources:
+
+```bash
+docker stop --time 20 "$lab_worker"
+docker compose stop broker
+```
+
+References: [Celery retry](https://docs.celeryq.dev/en/stable/userguide/tasks.html#retrying),
+[worker time limits](https://docs.celeryq.dev/en/stable/userguide/workers.html#time-limits).
