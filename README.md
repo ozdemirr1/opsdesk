@@ -64,7 +64,9 @@ Separate test groups and environments; these are not a combined test total:
 | Guarded schema/migration suite | 5 passed; Alembic check found no drift | 2 November |
 | Recovery rehearsal | Synthetic rows and sequence values matched after dump/restore; prior runtime read succeeded | 2 November |
 
-Source/test/hosted schema head is `84c2f9a17d60`. Hosted comment privileges were
+At that release checkpoint, source/test/hosted schema was `84c2f9a17d60`.
+Current source and isolated test head is `a72026d00101` (3 December); this does
+not claim a hosted migration. Hosted comment privileges were
 repaired with narrow grants and rechecked; readiness alone did not detect their
 absence. The last verified development schema remains `31be9023cfb2`.
 Read the [recovery record and boundaries](docs/release-recovery.md),
