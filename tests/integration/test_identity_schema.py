@@ -20,7 +20,7 @@ def test_initial_identity_schema_exists(integration_engine):
         revision = connection.execute(
             text("SELECT version_num FROM public.alembic_version")
         ).scalar_one()
-        assert revision == "84c2f9a17d60"
+        assert revision == "a72026d00101"
 
         inspector = inspect(connection)
         actual_tables = set(inspector.get_table_names(schema="public"))

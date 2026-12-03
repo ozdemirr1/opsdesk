@@ -18,3 +18,35 @@ def register_tasks(app):
             self.request.id,
             os.getpid(),
         )
+
+
+DURABLE_TASK_NAME = "opsdesk.notifications.process_event"
+
+
+def register_durable_task(app):
+    @app.task(name=DURABLE_TASK_NAME, bind=True, max_retries=0, shared=False)
+    def process_event(self, event_id: str):
+        from sqlalchemy.exc import SQLAlchemyError
+
+        from opsdesk.db.config import DatabaseSettings
+        from opsdesk.db.connection import create_database_engine
+        from opsdesk.db.session import create_session_factory
+        from opsdesk.jobs.notifications import parse_event_id, process_notification
+
+        identity = parse_event_id(event_id)
+        # Construct in the child task process, never share prefork connections.
+        engine = create_database_engine(DatabaseSettings())
+        try:
+            created = process_notification(create_session_factory(engine), identity)
+        except SQLAlchemyError:
+            raise RuntimeError(
+                "Notification persistence failed; details withheld"
+            ) from None
+        finally:
+            engine.dispose()
+        logger.info(
+            "notification_%s event_id=%s task_id=%s",
+            "simulated" if created else "duplicate",
+            identity,
+            self.request.id,
+        )

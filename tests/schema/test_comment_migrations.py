@@ -9,7 +9,7 @@ from sqlalchemy import inspect, text
 from opsdesk.db.config import IntegrationDatabaseSettings
 from opsdesk.db.connection import create_integration_engine
 
-HEAD = "84c2f9a17d60"
+HEAD = "a72026d00101"
 PREDECESSOR = "31be9023cfb2"
 pytestmark = [
     pytest.mark.integration,
@@ -68,6 +68,8 @@ def test_comment_migration_predecessor_cycle_preserves_existing_ticket(
                 "organization_memberships",
                 "tickets",
                 "comments",
+                "notification_results",
+                "notification_events",
             }
             for table in (
                 "comments",

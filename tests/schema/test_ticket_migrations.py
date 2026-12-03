@@ -10,7 +10,7 @@ from opsdesk.db.config import IntegrationDatabaseSettings
 from opsdesk.db.connection import create_integration_engine
 
 IDENTITY_REVISION = "6a3066cd5538"
-HEAD_REVISION = "84c2f9a17d60"
+HEAD_REVISION = "a72026d00101"
 
 pytestmark = [
     pytest.mark.integration,

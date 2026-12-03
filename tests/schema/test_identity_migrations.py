@@ -11,13 +11,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from opsdesk.db.config import IntegrationDatabaseSettings
 from opsdesk.db.connection import create_integration_engine
 
-HEAD_REVISION = "84c2f9a17d60"
+HEAD_REVISION = "a72026d00101"
 PRODUCT_TABLES = {
     "users",
     "organizations",
     "organization_memberships",
     "tickets",
     "comments",
+    "notification_events",
+    "notification_results",
 }
 
 pytestmark = [

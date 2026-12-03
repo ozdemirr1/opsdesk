@@ -84,11 +84,18 @@ services:
     environment:
       OPSDESK_JOBS_BROKER_HOST: broker
       OPSDESK_JOBS_QUEUE: opsdesk.notifications.demo
+      OPSDESK_DB_HOST: db
+      OPSDESK_DB_PORT: "5432"
+      OPSDESK_DB_DATABASE: opsdesk_compose_dev
+      OPSDESK_DB_USERNAME: opsdesk_compose_app
+      OPSDESK_DB_PASSWORD: ${COMPOSE_APP_PASSWORD:?Set COMPOSE_APP_PASSWORD locally}
+      OPSDESK_DB_CONNECT_TIMEOUT_SECONDS: "2"
     depends_on:
       broker:
         condition: service_healthy
-    # Logging-only task: no DB access or migration credentials at this stage.
-    networks: [jobs]
+      migrate:
+        condition: service_completed_successfully
+    networks: [jobs, data]
     stop_grace_period: 20s
 
 networks:

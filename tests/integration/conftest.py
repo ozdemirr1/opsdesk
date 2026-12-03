@@ -12,7 +12,7 @@ from opsdesk.db.connection import (
 )
 from opsdesk.db.session import create_session_factory
 
-HEAD_REVISION = "84c2f9a17d60"
+HEAD_REVISION = "a72026d00101"
 
 
 @contextmanager
@@ -107,6 +107,8 @@ def identity_scope(integration_engine, request):
                             "Unexpected schema revision for identity cleanup."
                         )
 
+                    connection.execute(text("DELETE FROM public.notification_results"))
+                    connection.execute(text("DELETE FROM public.notification_events"))
                     connection.execute(text("DELETE FROM public.comments"))
                     connection.execute(text("DELETE FROM public.tickets"))
                     connection.execute(

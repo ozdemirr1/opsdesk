@@ -1,4 +1,6 @@
-# Background job foundation — planned 24 November
+# Background jobs
+
+## Historical foundation — planned 24 November
 
 Implemented locally on 29 November 2026. This first slice only logs a synthetic
 notification. It does not connect Ticket creation to a task, read the database,
@@ -22,8 +24,8 @@ not import it or require broker configuration.
 
 Compose runs `worker` from the same image as the API, as UID 10001. The initial solo pool was replaced on 30 November by Linux prefork with
 concurrency 1, so task execution runs in a replaceable child process and supports
-soft/hard time limits. The logging-only worker has no DB credentials or migration
-dependency. Add migration gating before introducing DB-dependent task execution.
+soft/hard time limits. Originally the logging-only worker had no DB credentials
+or migration dependency. The planned 26 November increment below adds both.
 
 `broker` is a separate Redis instance on the internal `jobs` network, with no
 published host port. A PING healthcheck gates worker startup. It uses a dedicated
@@ -147,3 +149,70 @@ docker compose stop broker
 
 References: [Celery retry](https://docs.celeryq.dev/en/stable/userguide/tasks.html#retrying),
 [worker time limits](https://docs.celeryq.dev/en/stable/userguide/workers.html#time-limits).
+
+
+## Durable simulation — planned 26 November, implemented 3 December 2026
+
+The new `opsdesk.notifications.process_event` task accepts only a UUID event ID.
+It does not accept Ticket text, recipient addresses, organization IDs or secrets.
+The original `simulate` task remains a synthetic logging laboratory; its logs do
+not imply durable outcomes. Use `process_event` for the durable path.
+
+Alembic revision `a72026d00101` adds:
+
+- `notification_events`: UUID primary key, organization/Ticket composite foreign
+  key and creation timestamp. Reusing an event identity cannot insert different
+  work; a Ticket from another organization is rejected by PostgreSQL.
+- `notification_results`: event ID primary/foreign key and completion timestamp.
+  The row itself is the completed simulation outcome; there is no separate marker
+  that could commit before its effect. No real email is sent.
+
+The worker reads the persisted event joined to its Ticket, then executes
+`INSERT ... ON CONFLICT (event_id) DO NOTHING RETURNING event_id` in one explicit
+transaction. PostgreSQL arbitrates concurrent inserts. The successful insert
+returns true; a duplicate returns false without changing the completion time.
+An unknown event is a permanent error. Invalid UUIDs fail before DB access.
+Rollback leaves no result, so a later invocation can complete the event.
+
+Engines and sessions are created inside the child task process and disposed after
+execution, avoiding prefork connection sharing. Logging happens after commit.
+A crash after commit can suppress the first log; replay then logs a duplicate.
+One durable row is guaranteed, not exactly one log or external email delivery.
+Distinct Celery task IDs can represent the same logical event; retain the same
+event ID when deliberately replaying. HTTP Ticket creation is not deduplicated.
+The task currently has no automatic retry: failed work must be explicitly replayed
+with its original event identity. Bounded dispatch/recovery is later work.
+
+### Compose runtime change
+
+Worker joins the private data network and requires successful `migrate` completion
+as well as a healthy broker. It receives the existing application DB role/password,
+not the schema owner's migration credentials. The reviewed grants add SELECT on
+events and SELECT/INSERT on results. The existing shared application role still
+has API runtime privileges; a separate worker-only Compose role is not claimed.
+No event INSERT/UPDATE grant is added to that role in this slice.
+
+Starting `worker` through Compose now also starts its DB/migration dependencies.
+`--no-deps` deliberately bypasses that gate and is suitable only for the old
+logging producer or an already prepared test environment. Do not treat DB health
+as schema readiness. Never run test cleanup against the Compose development DB.
+
+### Verification — 3 December
+
+- 891 non-integration tests passed; Ruff and formatting passed.
+- Five schema-cycle tests passed, including downgrade/upgrade and no Alembic drift.
+- Guarded PostgreSQL data suite: 295 passed; ten Redis-only cases skipped here.
+  All seven durable-result integration tests ran: sequential/concurrent duplicate,
+  independent events/tenants, rollback, unknown event and database constraints.
+- Shared Docker image built successfully. A real Linux prefork worker with two
+  children consumed eight messages for one persisted event, then was stopped and
+  restarted and consumed a ninth message with a new task ID. One result and eight
+  duplicate logs were observed. This used a fresh isolated `opsdesk_product_test`
+  and a restricted role with only required SELECT/INSERT privileges.
+- Containers were stopped and retained. No development or hosted records changed.
+
+The local real-worker check is separate from CI's PostgreSQL/unit coverage. A
+repeatable real-worker CI workflow remains the planned 29 November task. This
+slice does not integrate Ticket creation, publish an outbox event or guarantee
+recovery of lost broker messages. The planned 27 November slice adds atomic
+Ticket/event creation and examines the commit/publish gap.

@@ -2,7 +2,7 @@ from celery import Celery
 
 from opsdesk.config import Settings
 from opsdesk.jobs.config import JobSettings
-from opsdesk.jobs.tasks import register_tasks
+from opsdesk.jobs.tasks import register_durable_task, register_tasks
 
 
 def create_celery(settings: JobSettings) -> Celery:
@@ -32,6 +32,7 @@ def create_celery(settings: JobSettings) -> Celery:
         worker_enable_remote_control=False,
     )
     register_tasks(app)
+    register_durable_task(app)
     if settings.enable_lab_tasks:
         from opsdesk.jobs.lab_tasks import register_lab_tasks
 

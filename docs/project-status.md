@@ -1,4 +1,14 @@
-# Project status — 28 November 2026
+# Project status — 3 December 2026
+
+## Week 20 — planned 26 November durable simulation
+
+Persisted notification events and unique simulation outcomes now provide durable
+idempotency. Guarded PostgreSQL duplicate/concurrent/rollback tests and a real
+worker restart/redelivery check passed. See [background jobs](background-jobs.md)
+for architecture, counts and limits. Ticket creation remains disconnected from
+tasks until the planned outbox slice. No hosted worker or live release is claimed.
+
+## Historical checkpoint — 28 November 2026
 
 ## Week 19 acceptance review — planned 23 November
 
