@@ -1,9 +1,11 @@
 from typing import Never
+from uuid import uuid4
 
 from sqlalchemy import select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
+from opsdesk.db.models.notification import NotificationEventRow
 from opsdesk.db.models.organization import OrganizationRow
 from opsdesk.db.models.organization_membership import (
     OrganizationMembershipRow,
@@ -141,6 +143,16 @@ class SqlAlchemyTicketRepository:
         self._session.add(row)
 
         try:
+            self._session.flush()
+            # Persist the work intent in this transaction, never publish here.
+            # Flush obtains/validates rows; only the service owns commit/rollback.
+            self._session.add(
+                NotificationEventRow(
+                    event_id=uuid4(),
+                    organization_id=row.organization_id,
+                    ticket_id=row.ticket_id,
+                )
+            )
             self._session.flush()
         except DBAPIError as error:
             _raise_database_error(error)

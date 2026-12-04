@@ -331,3 +331,15 @@ transitions, and normalized whitespace remain service-level work for their featu
 - [PostgreSQL string functions](https://www.postgresql.org/docs/18/functions-string.html)
 - [PostgreSQL pattern matching](https://www.postgresql.org/docs/18/functions-matching.html)
 - [Mermaid ER diagrams](https://mermaid.js.org/syntax/entityRelationshipDiagram.html)
+
+
+## 3 December 2026 — notification persistence addition
+
+Revision `a72026d00101` follows the Comment schema. `notification_events` has a
+UUID event primary key and a composite `(organization_id, ticket_id)` foreign key
+to Tickets, with RESTRICT deletion. `notification_results` uses the event UUID as
+both primary key and RESTRICT foreign key, recording completion time. One event
+has zero or one result; one Ticket can have multiple distinct events. There is
+no separately committed completion marker or external email side effect.
+See [background jobs](background-jobs.md) for transactional behavior and evidence.
+Earlier checkpoints above are historical, not current hosted-state assertions.

@@ -1,4 +1,30 @@
-# Project status — 28 November 2026
+# Project status — 4 December 2026
+
+## Week 20 — planned 28 November bounded dispatch
+
+A one-shot dispatcher claims eligible events, publishes outside database locks,
+and fences status updates by claim token/expiry. Three attempts, five/ten-second
+backoff and a thirty-second lease bound automatic recovery. Inspect/replay commands
+preserve event identity and cumulative counts. Local PostgreSQL and real broker/
+worker recovery evidence passed; learner review and publication are pending.
+See [background jobs](background-jobs.md) for commands and precise limits.
+
+## Historical checkpoint — planned 27 November atomic Ticket/event creation
+
+Ticket creation stages its notification event in the same transaction. No broker
+call occurs in the request; the pending intent survives independently of broker
+availability. The dispatcher and publication-state recovery remain the next slice.
+See [background jobs](background-jobs.md) for the commit/publish contract and limits.
+
+## Historical checkpoint — planned 26 November durable simulation
+
+Persisted notification events and unique simulation outcomes now provide durable
+idempotency. Guarded PostgreSQL duplicate/concurrent/rollback tests and a real
+worker restart/redelivery check passed. See [background jobs](background-jobs.md)
+for architecture, counts and limits. Ticket creation remains disconnected from
+tasks until the planned outbox slice. No hosted worker or live release is claimed.
+
+## Historical checkpoint — 28 November 2026
 
 ## Week 19 acceptance review — planned 23 November
 

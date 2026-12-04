@@ -64,7 +64,9 @@ Separate test groups and environments; these are not a combined test total:
 | Guarded schema/migration suite | 5 passed; Alembic check found no drift | 2 November |
 | Recovery rehearsal | Synthetic rows and sequence values matched after dump/restore; prior runtime read succeeded | 2 November |
 
-Source/test/hosted schema head is `84c2f9a17d60`. Hosted comment privileges were
+At that release checkpoint, source/test/hosted schema was `84c2f9a17d60`.
+Current source and isolated test head is `b82026d00102` (4 December); this does
+not claim a hosted migration. Hosted comment privileges were
 repaired with narrow grants and rechecked; readiness alone did not detect their
 absence. The last verified development schema remains `31be9023cfb2`.
 Read the [recovery record and boundaries](docs/release-recovery.md),
@@ -124,3 +126,21 @@ Authentication rate limiting is available as a default-disabled local opt-in.
 See [the login/register limiter contract](docs/auth-rate-limiting.md) for thresholds,
 proxy trust, fail-closed behavior and test boundaries. It is not enabled in the
 hosted preview by this increment.
+
+## Background job learning foundation
+
+The local [Celery/Compose guide](docs/background-jobs.md) describes the separate
+broker and worker, a manual notification simulation, and its verification limits.
+Ticket creation now stores its notification event in the same DB transaction.
+An opt-in local failure lab now
+exercises bounded retry and prefork time limits. Persisted event IDs now enforce
+one committed PostgreSQL simulation result under duplicate/concurrent delivery.
+The worker waits for migrations. An explicit one-shot dispatcher now publishes up
+to ten eligible events, using expiring claims, bounded attempts and inspected
+replay. It is not a scheduled daemon; no hosted worker or dispatcher is enabled.
+
+Worker CI exercises the Ticket API, a Redis broker and a separate Celery worker
+on a guarded PostgreSQL test database. Download the seven-day
+`worker-smoke-report` Actions artifact for the stage, step outcomes and
+request/event/task trace. A second synthetic Ticket checks the completion
+timeout with its queue left without a consumer.

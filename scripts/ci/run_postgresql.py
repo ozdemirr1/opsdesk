@@ -15,8 +15,8 @@ from opsdesk.db.connection import create_integration_engine
 
 def main():
     suite = sys.argv[1]
-    if suite not in {"schema", "data"}:
-        raise SystemExit("Expected schema or data suite.")
+    if suite not in {"schema", "data", "migrate"}:
+        raise SystemExit("Expected migrate, schema or data.")
     settings = IntegrationDatabaseSettings()
     if settings.username != "opsdesk_product_test_runner":
         raise SystemExit("Unexpected test role.")
@@ -60,6 +60,8 @@ def main():
     )
     config = Config("alembic.ini")
     command.upgrade(config, "head")
+    if suite == "migrate":
+        return
     if suite == "schema":
         os.environ["OPSDESK_RUN_SCHEMA_TESTS"] = "1"
         result = pytest.main(["-q", "tests/schema", "-p", "no:cacheprovider"])

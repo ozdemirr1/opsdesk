@@ -43,6 +43,12 @@ def test_grants_require_verified_identity_and_close_engine(monkeypatch, failure)
         statements = " ".join(
             c.args[0] for c in connection.exec_driver_sql.call_args_list
         )
+        assert (
+            "UPDATE (dispatch_state, attempts, total_attempts, replay_count,"
+            in statements
+        )
+        assert "SELECT, INSERT ON public.notification_events" in statements
+        assert "SELECT, INSERT ON public.notification_results" in statements
         assert "public.comments" in statements
         assert "UPDATE (priority, updated_at)" in statements
         assert "alembic_version" not in statements

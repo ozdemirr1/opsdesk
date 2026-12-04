@@ -1,0 +1,90 @@
+name: Worker CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  worker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:18.6-bookworm
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+      broker:
+        image: redis:8.2.11-bookworm
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Prepare evidence directory
+        run: mkdir "$RUNNER_TEMP/worker-evidence"
+
+      - name: Bootstrap guarded test database
+        id: bootstrap
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: python3 scripts/ci/bootstrap_postgresql.py "$POSTGRES_SERVICE_ID"
+
+      - name: Verify real delivery and missing-worker diagnostics
+        id: smoke
+        env:
+          POSTGRES_SERVICE_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker run --name opsdesk-worker-ci \
+            --network "container:$POSTGRES_SERVICE_ID" \
+            --env-file "$RUNNER_TEMP/opsdesk-test.env" \
+            -e OPSDESK_JOBS_BROKER_HOST=broker \
+            -e PYTHONDONTWRITEBYTECODE=1 -e UV_PROJECT_ENVIRONMENT=/tmp/venv \
+            -e UV_PYTHON_DOWNLOADS=never \
+            --mount "type=bind,src=$GITHUB_WORKSPACE,dst=/workspace,readonly" \
+            --mount "type=bind,src=$RUNNER_TEMP/worker-evidence,dst=/reports" \
+            --workdir /workspace python:3.14.7-slim sh -eu -c '
+              echo install > /reports/stage.txt
+              python -m pip install --no-cache-dir uv==0.12.3
+              uv sync --locked --no-cache
+              echo migrate > /reports/stage.txt
+              /tmp/venv/bin/python scripts/ci/run_postgresql.py migrate
+              echo delivery > /reports/stage.txt
+              /tmp/venv/bin/python scripts/ci/worker_smoke.py /reports/delivery.json
+              echo missing-worker-probe > /reports/stage.txt
+              code=0
+              /tmp/venv/bin/python scripts/ci/worker_smoke.py /reports/missing-worker.json --without-worker || code=$?
+              test "$code" -eq 3
+              /tmp/venv/bin/python -c "import json; r=json.load(open(\"/reports/missing-worker.json\")); assert r[\"result_count\"] == 0 and r[\"error\"] == \"completion_timeout\""
+              echo completed > /reports/stage.txt
+            '
+
+      - name: Record job step outcomes
+        if: always()
+        env:
+          BOOTSTRAP: ${{ steps.bootstrap.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/worker-evidence"
+          printf 'bootstrap=%s\nsmoke=%s\n' "$BOOTSTRAP" "$SMOKE" > "$RUNNER_TEMP/worker-evidence/steps.txt"
+
+      - name: Upload worker diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: worker-smoke-report
+          path: |
+            ${{ runner.temp }}/worker-evidence/steps.txt
+            ${{ runner.temp }}/worker-evidence/stage.txt
+            ${{ runner.temp }}/worker-evidence/delivery.json
+            ${{ runner.temp }}/worker-evidence/missing-worker.json
+          retention-days: 7
+          if-no-files-found: error

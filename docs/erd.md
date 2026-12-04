@@ -86,3 +86,21 @@ exact source/target column pairs. Every listed FK uses ON DELETE RESTRICT.
 The owner partial unique index, role/status CHECKs, active-state checks, operation
 permissions, immutable application fields, and transaction protocol are not encoded
 by the relationship lines. An ERD alone is not the complete authorization design.
+
+
+## 3 December 2026 — notification persistence addition
+
+Revision `a72026d00101` follows the Comment schema. `notification_events` has a
+UUID event primary key and a composite `(organization_id, ticket_id)` foreign key
+to Tickets, with RESTRICT deletion. `notification_results` uses the event UUID as
+both primary key and RESTRICT foreign key, recording completion time. One event
+has zero or one result; one Ticket can have multiple distinct events. There is
+no separately committed completion marker or external email side effect.
+See [background jobs](background-jobs.md) for transactional behavior and evidence.
+Earlier checkpoints above are historical, not current hosted-state assertions.
+
+
+Revision `b82026d00102` (planned 28 November) adds dispatch lifecycle metadata to
+notification_events without changing its relationship to Tickets or results.
+Claim tokens/leases fence stale updates, while attempts/replay counts support
+bounded recovery. See the dispatcher section in [background jobs](background-jobs.md).
