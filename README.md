@@ -138,3 +138,9 @@ one committed PostgreSQL simulation result under duplicate/concurrent delivery.
 The worker waits for migrations. An explicit one-shot dispatcher now publishes up
 to ten eligible events, using expiring claims, bounded attempts and inspected
 replay. It is not a scheduled daemon; no hosted worker or dispatcher is enabled.
+
+Worker CI exercises the Ticket API, a Redis broker and a separate Celery worker
+on a guarded PostgreSQL test database. Download the seven-day
+`worker-smoke-report` Actions artifact for the stage, step outcomes and
+request/event/task trace. A second synthetic Ticket checks the completion
+timeout with its queue left without a consumer.
