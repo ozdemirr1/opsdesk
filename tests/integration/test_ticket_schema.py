@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy import BigInteger, DateTime, Text, inspect, text
 
-HEAD_REVISION = "a72026d00101"
+HEAD_REVISION = "b82026d00102"
 
 pytestmark = pytest.mark.integration
 

@@ -12,7 +12,7 @@ from opsdesk.db.connection import (
 )
 from opsdesk.db.session import create_session_factory
 
-HEAD_REVISION = "a72026d00101"
+HEAD_REVISION = "b82026d00102"
 
 
 @contextmanager

@@ -25,6 +25,11 @@ def main() -> None:
             connection.exec_driver_sql(
                 "GRANT SELECT, INSERT ON public.notification_results TO opsdesk_compose_app"
             )
+            connection.exec_driver_sql(
+                "GRANT UPDATE (dispatch_state, attempts, total_attempts, replay_count, "
+                "next_attempt_at, claim_token, lease_until, published_at, last_error_code) "
+                "ON public.notification_events TO opsdesk_compose_app"
+            )
             # PostgreSQL row locks require UPDATE privilege on at least one column.
             for table, column in [
                 ("users", "user_id"),

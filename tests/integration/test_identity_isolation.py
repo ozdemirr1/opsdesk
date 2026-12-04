@@ -61,4 +61,4 @@ def test_committed_identity_records_are_visible_and_cleaned(
         revision = connection.execute(
             text("SELECT version_num FROM public.alembic_version")
         ).scalar_one()
-        assert revision == "a72026d00101"
+        assert revision == "b82026d00102"

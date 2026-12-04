@@ -65,7 +65,7 @@ Separate test groups and environments; these are not a combined test total:
 | Recovery rehearsal | Synthetic rows and sequence values matched after dump/restore; prior runtime read succeeded | 2 November |
 
 At that release checkpoint, source/test/hosted schema was `84c2f9a17d60`.
-Current source and isolated test head is `a72026d00101` (3 December); this does
+Current source and isolated test head is `b82026d00102` (4 December); this does
 not claim a hosted migration. Hosted comment privileges were
 repaired with narrow grants and rechecked; readiness alone did not detect their
 absence. The last verified development schema remains `31be9023cfb2`.
@@ -135,5 +135,6 @@ Ticket creation now stores its notification event in the same DB transaction.
 An opt-in local failure lab now
 exercises bounded retry and prefork time limits. Persisted event IDs now enforce
 one committed PostgreSQL simulation result under duplicate/concurrent delivery.
-The worker waits for migrations. Events are not yet automatically published;
-the bounded dispatcher remains the next Week 20 slice. No hosted worker is enabled.
+The worker waits for migrations. An explicit one-shot dispatcher now publishes up
+to ten eligible events, using expiring claims, bounded attempts and inspected
+replay. It is not a scheduled daemon; no hosted worker or dispatcher is enabled.

@@ -226,8 +226,8 @@ uv run alembic -x target=development current
 uv run alembic -x target=development check
 ```
 
-Current source and isolated test schema head is `a72026d00101` (3 December).
-This adds notification events/results; it has not been deployed to hosted storage.
+Current source and isolated test schema head is `b82026d00102` (4 December).
+This adds dispatch lifecycle fields to notification events; it has not been deployed to hosted storage.
 The earlier Comment revision `84c2f9a17d60` was tested on the guarded test
 database on 28 October and applied by the successful Railway pre-deploy migration.
 Release verification completed on 29 October. The last verified development
@@ -298,7 +298,7 @@ connection test verifies the database, role, server address, and port.
   transactions. Product-data scopes separately delete only `notification_results`,
   `notification_events`, `comments`, `tickets`,
   `organization_memberships`, `users`, then `organizations`, after checking revision
-  `a72026d00101`.
+  `b82026d00102`.
   Data cleanup preserves `alembic_version`; it does not reset identity sequences.
 - Tests close their Sessions before cleanup. Real commits are checked from separate
   Sessions; uncommitted writes, exception cleanup, and pool return are also tested.

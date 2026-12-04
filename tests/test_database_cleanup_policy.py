@@ -137,7 +137,7 @@ def integration_engine():
         if sql == "SELECT version_num FROM public.alembic_version":
             result = MagicMock()
             result.scalar_one.return_value = (
-                "unexpected-revision" if mode == "revision" else "a72026d00101"
+                "unexpected-revision" if mode == "revision" else "b82026d00102"
             )
             return result
 

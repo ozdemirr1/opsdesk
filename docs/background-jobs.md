@@ -280,3 +280,120 @@ Ticket flush rolled the new Ticket back while preserving existing work. Successf
 HTTP creation stored a matching event, commit failure/denial/invalid input stored
 none, and manual processing retained the one-result-per-event guarantee. Remote
 CI for this increment is pending publication; no hosted rollout is claimed.
+
+
+## Bounded dispatcher — planned 28 November, implemented 4 December
+
+Revision `b82026d00102` adds dispatch_state, attempts, total_attempts, replay_count,
+next_attempt_at, claim_token, lease_until, published_at and a sanitized
+last_error_code to notification_events. Constraints enforce allowed states,
+attempt budgets and consistent claim/publication metadata. Due/lease indexes
+support selection. Existing events/results survive upgrade and downgrade.
+Existing events initialize as pending, including previously manually processed
+ones; their historical publication is unknown. Republishing them is safe for
+this idempotent simulation, not a promise for arbitrary external side effects.
+
+### State and time contract
+
+- A run handles at most ten candidates and exits; a smaller --limit is allowed.
+- Each event is claimed immediately before its own publish, not leased as a batch.
+- PostgreSQL FOR UPDATE SKIP LOCKED skips rows claimed by simultaneous selectors.
+  The short transaction commits the new random token, a thirty-second lease and
+  incremented attempt counters before any broker IO occurs.
+- Pending work is eligible after next_attempt_at. An expired claimed event can
+  be reclaimed with a new token. Crashed attempts consume the same budget.
+- A temporary publish failure returns to pending after five seconds on attempt
+  one and ten seconds on attempt two. The third failure remains failed.
+  Recognized permanent publication/configuration errors fail immediately.
+- An expired third claim becomes failed with lease_expired; it is not sent again
+  automatically. A claim can expire before any actual send, so the budget counts
+  claimed dispatch attempts, not proven broker acceptances.
+- finish uses event ID, claim token, attempt number, claimed state and lease expiry
+  as conditional update predicates. A stale caller gets lost and cannot overwrite
+  a replacement claim. This fencing does not prevent a delayed broker send itself.
+- Published is recorded only after send returns successfully. It does not prove
+  worker completion or permanent broker storage. A process can stop between send
+  and record; later dispatch may duplicate the message. The result's event primary
+  key continues to enforce one durable simulation outcome.
+
+Database time controls due/lease comparisons. Claim/update SQL has two-second
+lock and three-second statement limits. The publisher disables automatic send
+retry and connects with max_retries=0; configured socket waits remain bounded.
+A thirty-second lease is not a hard wall-clock limit on every external operation.
+Unexpected errors retain the claim for bounded expiry recovery and fail the CLI
+without printing raw exception/connection details.
+
+### Explicit operation
+
+This is a manually invoked one-shot process, not a scheduler or an automatic API
+side effect. Use the current source image and apply the migration/runtime grants
+before running it. The existing shared Compose application role receives UPDATE
+only on dispatch lifecycle columns; event identity, organization and Ticket IDs
+are not granted UPDATE. No schema or DELETE permission is added.
+
+After preparing the local Compose configuration:
+
+```bash
+docker compose config --quiet
+docker compose build worker
+docker compose up -d worker
+docker compose exec -T worker python -m opsdesk.jobs.dispatcher --limit 10
+docker compose exec -T worker python -m opsdesk.jobs.dispatcher --list-failed --limit 10
+```
+
+worker startup is gated by migration success and broker health. Each invocation
+prints bounded counts: published, pending, failed and lost. Nonzero pending/failed/
+lost returns exit 1; fatal errors also return 1. Exit 0 means this invocation had
+no such outcomes, not that every event in the database has completed. With no
+eligible rows it exits normally without waiting for future due times.
+
+Use a real inspected UUID in place of EVENT_UUID:
+
+```bash
+docker compose exec -T worker python -m opsdesk.jobs.dispatcher --status-event EVENT_UUID
+docker compose exec -T worker python -m opsdesk.jobs.dispatcher --replay-event EVENT_UUID --expected-replay-count 0
+```
+
+Status includes dispatch state, counts, due/lease/publication times, sanitized
+error code and a separate completed flag. Replay is explicit: inspect an
+incomplete failed or published event first and pass its current replay_count.
+It resets only that event to pending, starts a fresh three-attempt cycle, retains
+total_attempts and increments replay_count. No event, result or queue is deleted.
+Completed, pending and claimed events are rejected, as is a stale replay count.
+A concurrent worker may still finish during operator replay; duplicate protection
+continues to apply. Never generate a fresh event ID just to resend old work.
+
+For an already migrated DB when the worker is stopped, status/list/replay can be
+run with `docker compose run -T --no-deps worker python -m opsdesk.jobs.dispatcher`
+and the chosen action arguments. These actions do not instantiate a broker client.
+This deliberately bypasses dependency startup and retains the one-off container;
+it is not a substitute for migration readiness. No cleanup/deletion is implicit.
+
+### Local evidence and limits
+
+- 911 non-integration tests passed; Ruff and formatting passed.
+- Six guarded schema tests passed, including an existing event/result preserved
+  through the new migration's predecessor cycle; Alembic found no schema drift.
+- 314 PostgreSQL data tests passed, with ten Redis-only cases skipped in that run.
+  Tests cover simultaneous claims, skipping locked rows, stale token rejection,
+  expiry/exhaustion, retry spacing, explicit replay, failed listing, batch limits,
+  invalid states and the publish/record gap with one durable result.
+- A real isolated Redis/Celery run observed broker outage failure in 1.95 seconds
+  with retained work. After broker recovery the event was published but incomplete
+  until a worker started. Another producer exited immediately after actual publish;
+  its claim remained. The worker restarted, the real thirty-second lease elapsed,
+  and redispatch produced a duplicate log with no second durable result.
+- Completed-event replay was rejected. Restricted runtime grants allowed the
+  experiment without schema-owner privileges. All test DB work used a fresh
+  guarded opsdesk_product_test instance; no development or hosted data changed.
+
+To limit local disk use, the real-worker run used the existing application image
+with the current source mounted read-only and PYTHONPATH pointing at it. This is
+source-level runtime evidence, not a rebuilt-image check. Containers were stopped
+and retained. Final image build/remote CI awaits publication. Dedicated real-worker
+CI remains the planned 29 November slice.
+
+Published-but-incomplete events are never automatically declared lost merely
+because a result is absent. Inspect worker/broker state before explicit replay.
+No durable broker crash guarantee, exactly-once external email, task-crash automatic
+redelivery or autonomous scheduled dispatch is claimed by these experiments.

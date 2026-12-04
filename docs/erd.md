@@ -98,3 +98,9 @@ has zero or one result; one Ticket can have multiple distinct events. There is
 no separately committed completion marker or external email side effect.
 See [background jobs](background-jobs.md) for transactional behavior and evidence.
 Earlier checkpoints above are historical, not current hosted-state assertions.
+
+
+Revision `b82026d00102` (planned 28 November) adds dispatch lifecycle metadata to
+notification_events without changing its relationship to Tickets or results.
+Claim tokens/leases fence stale updates, while attempts/replay counts support
+bounded recovery. See the dispatcher section in [background jobs](background-jobs.md).

@@ -9,7 +9,7 @@ from sqlalchemy import inspect, text
 from opsdesk.db.config import IntegrationDatabaseSettings
 from opsdesk.db.connection import create_integration_engine
 
-HEAD = "a72026d00101"
+HEAD = "b82026d00102"
 PREDECESSOR = "31be9023cfb2"
 pytestmark = [
     pytest.mark.integration,
