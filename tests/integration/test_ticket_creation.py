@@ -10,6 +10,8 @@ from sqlalchemy.exc import IntegrityError
 
 from opsdesk.config import Settings
 from opsdesk.db.models import (
+    NotificationEventRow,
+    NotificationResultRow,
     OrganizationMembershipRow,
     OrganizationRow,
     TicketRow,
@@ -109,6 +111,11 @@ def create_organization_membership(
             organization.organization_id,
             membership.membership_id,
         )
+
+
+def event_count(factory) -> int:
+    with session_scope(factory) as session:
+        return session.scalar(select(func.count()).select_from(NotificationEventRow))
 
 
 def ticket_count(factory) -> int:
@@ -213,6 +220,16 @@ def test_each_role_creates_durable_self_attributed_ticket(
             assert serialized_created_at == stored.created_at
 
         assert ticket_count(factory) == 1
+        with session_scope(factory) as session:
+            event = session.scalars(select(NotificationEventRow)).one()
+            assert (event.organization_id, event.ticket_id) == (
+                organization_id,
+                ticket_id,
+            )
+            assert (
+                session.scalar(select(func.count()).select_from(NotificationResultRow))
+                == 0
+            )
 
 
 @pytest.mark.integration
@@ -271,6 +288,7 @@ def test_missing_foreign_and_inactive_membership_create_no_ticket(
             assert response.json() == ACCESS_DENIED_RESPONSE
 
         assert ticket_count(factory) == 0
+        assert event_count(factory) == 0
 
 
 @pytest.mark.integration
@@ -310,6 +328,7 @@ def test_suspended_organization_returns_specific_403_without_ticket(
             }
         }
         assert ticket_count(factory) == 0
+        assert event_count(factory) == 0
 
 
 @pytest.mark.integration
@@ -344,6 +363,7 @@ def test_inactive_user_returns_401_without_ticket(
         assert response.headers["www-authenticate"] == "Bearer"
         assert response.json()["error"]["code"] == "unauthenticated"
         assert ticket_count(factory) == 0
+        assert event_count(factory) == 0
 
 
 class FailingCommitTransaction:
@@ -399,6 +419,7 @@ def test_commit_failure_rolls_back_flushed_ticket(
             assert transaction.rollback_called is True
 
         assert ticket_count(factory) == 0
+        assert event_count(factory) == 0
 
 
 @pytest.mark.integration
@@ -433,6 +454,7 @@ def test_unknown_constraint_failure_is_not_mapped_to_busy(
 
         assert exc_info.value.orig.diag.constraint_name == "ck_tickets_title_length"
         assert ticket_count(factory) == 0
+        assert event_count(factory) == 0
 
 
 def wait_for_database_blocker(
@@ -576,3 +598,119 @@ def test_organization_lock_timeout_is_503_while_other_org_progresses(
             assert tickets[0].title == "Independent ticket"
 
         assert ticket_count(factory) == 1
+
+
+@pytest.mark.integration
+def test_event_insert_failure_rolls_back_ticket_and_preserves_previous_work(
+    identity_scope, monkeypatch
+):
+    from opsdesk.db.repositories import tickets as repository_module
+
+    with identity_scope() as factory:
+        actor = create_user(factory, email="outbox-failure@example.com")
+        org, _ = create_organization_membership(
+            factory, user_id=actor, name="Outbox rollback"
+        )
+
+        def create():
+            with session_scope(factory) as session:
+                return TicketCreationService(
+                    SqlAlchemyTicketRepository(session),
+                    SqlAlchemyTicketTransaction(session),
+                ).create(
+                    actor_user_id=actor,
+                    organization_id=org,
+                    title="Atomic Ticket",
+                    description="Synthetic work",
+                    priority="medium",
+                )
+
+        first = create()
+        with session_scope(factory) as session:
+            existing_event = (
+                session.scalars(select(NotificationEventRow)).one().event_id
+            )
+        # Force a real PostgreSQL unique violation during the event INSERT,
+        # after the second Ticket has been flushed but before its commit.
+        monkeypatch.setattr(repository_module, "uuid4", lambda: existing_event)
+        with pytest.raises(IntegrityError) as caught:
+            create()
+        assert caught.value.orig.diag.constraint_name == "notification_events_pkey"
+        assert ticket_count(factory) == 1
+        assert event_count(factory) == 1
+        with session_scope(factory) as session:
+            assert session.scalars(select(TicketRow.ticket_id)).all() == [
+                first.ticket_id
+            ]
+            assert (
+                session.get(NotificationEventRow, existing_event).ticket_id
+                == first.ticket_id
+            )
+
+
+@pytest.mark.integration
+def test_creation_does_not_publish_and_distinct_posts_create_distinct_events(
+    identity_scope, monkeypatch
+):
+    from celery import Celery
+
+    from opsdesk.jobs.notifications import process_notification
+
+    def forbidden_publish(*args, **kwargs):
+        raise AssertionError("Ticket creation must not contact the broker")
+
+    monkeypatch.setattr(Celery, "send_task", forbidden_publish)
+    with identity_scope() as factory:
+        actor = create_user(factory, email="outbox-no-publish@example.com")
+        org, _ = create_organization_membership(
+            factory, user_id=actor, name="Outbox pending"
+        )
+        with TestClient(build_app(factory)) as client:
+            responses = [
+                client.post(
+                    f"/organizations/{org}/tickets",
+                    headers=bearer_headers(actor),
+                    json={
+                        "title": "Identical request",
+                        "description": "Distinct HTTP calls",
+                    },
+                )
+                for _ in range(2)
+            ]
+        assert [r.status_code for r in responses] == [201, 201]
+        ticket_ids = {r.json()["ticket_id"] for r in responses}
+        assert len(ticket_ids) == 2
+        with session_scope(factory) as session:
+            rows = session.scalars(select(NotificationEventRow)).all()
+            identities = [row.event_id for row in rows]
+            assert len(set(identities)) == 2
+            assert {row.ticket_id for row in rows} == ticket_ids
+            assert all(row.organization_id == org for row in rows)
+            assert (
+                session.scalar(select(func.count()).select_from(NotificationResultRow))
+                == 0
+            )
+        # Manually process one persisted intent; the other must remain untouched.
+        assert process_notification(factory, identities[0]) is True
+        assert process_notification(factory, identities[0]) is False
+        with session_scope(factory) as session:
+            assert session.get(NotificationResultRow, identities[1]) is None
+        assert event_count(factory) == 2
+
+
+@pytest.mark.integration
+def test_invalid_ticket_request_creates_no_event(identity_scope):
+    with identity_scope() as factory:
+        actor = create_user(factory, email="outbox-invalid@example.com")
+        org, _ = create_organization_membership(
+            factory, user_id=actor, name="Invalid request"
+        )
+        with TestClient(build_app(factory)) as client:
+            response = client.post(
+                f"/organizations/{org}/tickets",
+                headers=bearer_headers(actor),
+                json={"title": "", "description": "Invalid"},
+            )
+        assert response.status_code == 422
+        assert ticket_count(factory) == 0
+        assert event_count(factory) == 0

@@ -28,7 +28,9 @@ class TicketCreationRepository(Protocol):
     def create(
         self,
         new_ticket: NewTicket,
-    ) -> Ticket: ...
+    ) -> Ticket:
+        """Stage the Ticket and notification intent together; do not commit or publish."""
+        ...
 
 
 class TicketTransaction(Protocol):

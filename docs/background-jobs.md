@@ -216,3 +216,67 @@ repeatable real-worker CI workflow remains the planned 29 November task. This
 slice does not integrate Ticket creation, publish an outbox event or guarantee
 recovery of lost broker messages. The planned 27 November slice adds atomic
 Ticket/event creation and examines the commit/publish gap.
+
+
+## Atomic Ticket/event creation — planned 27 November, implemented 4 December
+
+`SqlAlchemyTicketRepository.create` now stages a Ticket and a new UUID notification
+event in the same request-scoped Session. The first flush obtains the Ticket ID;
+the second validates the event INSERT. Neither flush commits. The existing
+`TicketCreationService` owns the single commit and rolls back any failure. Event
+organization/Ticket values come from the authorized persisted Ticket, never from
+client-supplied event identity. The HTTP response remains the existing Ticket
+projection and does not expose an internal job handle or claim email delivery.
+
+No new migration is required: revision `a72026d00101` already created the event
+and result tables. Compose's reviewed runtime grants now include INSERT on
+`notification_events`; no UPDATE, DELETE or schema privileges are added. A future
+hosted rollout must verify the event table and the runtime INSERT grant before
+accepting Ticket writes. This change does not deploy or grant hosted privileges.
+
+### Commit/publish boundary
+
+The Ticket path makes no broker call. Redis can be unavailable without preventing
+Ticket/event persistence. The committed event is the durable work intent (outbox),
+not proof of publication or completion. A failure during event insertion prevents
+the Ticket transaction from committing. Transaction rollback cannot undo an
+already successful commit; ambiguous HTTP responses remain a separate concern.
+Two repeated valid POST requests still create two Tickets and two distinct events.
+Task idempotency does not provide HTTP idempotency.
+
+The original logging lab task is separate. To process a persisted intent manually,
+send `opsdesk.notifications.process_event` with its existing event UUID; do not
+create a fresh event just to retry delivery. The worker's one-result-per-event
+constraint remains the duplicate protection. Do not start a dispatcher implicitly.
+
+### Bounded dispatcher contract for the next slice
+
+No publication-state columns or dispatcher are implemented by this increment.
+All events created by this Ticket path are awaiting automatic dispatch. Absence
+of a result alone must not be interpreted as proof that an event was never
+published: workers may be delayed or fail after broker acceptance.
+
+The planned 28 November implementation must persist and test these distinctions:
+
+- Pending means durable intent is eligible for dispatch.
+- A time-bounded claim prevents simultaneous dispatchers from intentionally taking
+  the same work; abandoned claims need explicit recovery.
+- Published records broker acceptance, not worker completion. Record publication
+  after sending; a crash between send and record may cause duplicate delivery.
+- Exhausted/failed dispatch remains visible and requires a bounded replay policy.
+- Completed is established by the durable simulation result, not queue length,
+  task ID creation or the publication marker.
+
+Batch size, attempts, delays and claim expiry must be chosen and verified before
+implementing dispatch. The database cannot atomically commit a Redis publish;
+recovery relies on retained intent plus idempotent processing, not exactly-once
+external delivery. Real email, AI tasks and HTTP idempotency remain outside scope.
+
+
+Local verification for this increment: 891 non-integration tests passed; five
+schema and 298 guarded PostgreSQL data tests passed (ten Redis-only cases skipped
+in that DB run). Ruff/format passed. Event INSERT unique-constraint failure after
+Ticket flush rolled the new Ticket back while preserving existing work. Successful
+HTTP creation stored a matching event, commit failure/denial/invalid input stored
+none, and manual processing retained the one-result-per-event guarantee. Remote
+CI for this increment is pending publication; no hosted rollout is claimed.

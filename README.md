@@ -131,8 +131,9 @@ hosted preview by this increment.
 
 The local [Celery/Compose guide](docs/background-jobs.md) describes the separate
 broker and worker, a manual notification simulation, and its verification limits.
-Ticket creation is not yet connected to tasks. An opt-in local failure lab now
+Ticket creation now stores its notification event in the same DB transaction.
+An opt-in local failure lab now
 exercises bounded retry and prefork time limits. Persisted event IDs now enforce
 one committed PostgreSQL simulation result under duplicate/concurrent delivery.
-The worker waits for migrations; Ticket/outbox integration remains subsequent
-Week 20 work. No hosted worker is enabled.
+The worker waits for migrations. Events are not yet automatically published;
+the bounded dispatcher remains the next Week 20 slice. No hosted worker is enabled.

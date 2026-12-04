@@ -1,6 +1,13 @@
-# Project status — 3 December 2026
+# Project status — 4 December 2026
 
-## Week 20 — planned 26 November durable simulation
+## Week 20 — planned 27 November atomic Ticket/event creation
+
+Ticket creation stages its notification event in the same transaction. No broker
+call occurs in the request; the pending intent survives independently of broker
+availability. The dispatcher and publication-state recovery remain the next slice.
+See [background jobs](background-jobs.md) for the commit/publish contract and limits.
+
+## Historical checkpoint — planned 26 November durable simulation
 
 Persisted notification events and unique simulation outcomes now provide durable
 idempotency. Guarded PostgreSQL duplicate/concurrent/rollback tests and a real

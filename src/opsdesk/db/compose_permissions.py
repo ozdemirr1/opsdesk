@@ -20,7 +20,7 @@ def main() -> None:
                 "TO opsdesk_compose_app"
             )
             connection.exec_driver_sql(
-                "GRANT SELECT ON public.notification_events TO opsdesk_compose_app"
+                "GRANT SELECT, INSERT ON public.notification_events TO opsdesk_compose_app"
             )
             connection.exec_driver_sql(
                 "GRANT SELECT, INSERT ON public.notification_results TO opsdesk_compose_app"
