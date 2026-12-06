@@ -1,6 +1,19 @@
-# Project status — 4 December 2026
+# Project status — 6 December 2026
 
-## Week 20 — planned 28 November bounded dispatch
+## Current checkpoint — Month 5 closed
+
+Week 20 merged through [PR #54](https://github.com/ozdemirr1/opsdesk/pull/54)
+at `9acca51`. Backend, Frontend, Docker, PostgreSQL, Redis and Worker CI all
+passed on that merge. The learner completed the architecture review, and the
+fresh-image Compose acceptance verified startup, one durable notification result,
+restart persistence and a failed migration blocking both API and worker startup.
+See the [Month 5 report](https://github.com/ozdemirr1/ai-backend-bootcamp/blob/main/monthly-reports/month-05.md).
+
+On 6 December, the hosted homepage and readiness endpoint returned HTTP 404.
+Hosted availability, backups, rollout controls and dispatcher scheduling remain
+operational follow-up items. Historical checkpoints below retain their dates.
+
+## Historical checkpoint — planned 28 November bounded dispatch
 
 A one-shot dispatcher claims eligible events, publishes outside database locks,
 and fences status updates by claim token/expiry. Three attempts, five/ten-second

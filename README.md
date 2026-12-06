@@ -6,9 +6,14 @@ data. I am building it as a backend-focused portfolio project, with practical
 full-stack learning documented in my
 [bootcamp repository](https://github.com/ozdemirr1/ai-backend-bootcamp).
 
-## Try the live preview
+## Current availability — 6 December 2026
 
-**[Open OpsDesk](https://opsdesk-production-448f.up.railway.app/)**
+The hosted preview homepage and readiness endpoint returned HTTP 404 on
+6 December. Use the [local Compose setup](docs/compose.md) to run OpsDesk.
+Month 5 development acceptance and all six CI workflows passed on the merged
+source. See the [current project status](docs/project-status.md).
+
+## Historical hosted preview — 2 November 2026
 
 Verified on **2 November 2026** at runtime source `8a633d0`:
 registration/login, workspace creation/selection, real Ticket creation/list/detail,
@@ -43,16 +48,27 @@ navigation.
 | Organizations | Atomic creation with owner membership; scoped list/detail and protected selection UI | Membership/role/ownership mutations |
 | Tickets | Tenant-safe creation, scoped reads/search/filter/pagination, creation modal and role-aware priority API/UI | Assignment and full status workflow |
 | Comments | Authorized GET/POST, pagination, form/list, scope cleanup; hosted persistence verified | Editing/deletion are outside current scope |
-| Quality and deployment | Backend/frontend CI, guarded PostgreSQL tests, live same-origin preview, isolated restore and rollback-read rehearsal | PostgreSQL CI, hosted backup automation/restore verification, broader operational acceptance |
+| Docker and Compose | Multi-stage React/Python image, non-root runtime, migration-gated API/worker, isolated networks and persistent volumes | Hosted rollout and capacity review |
+| Redis | Optional scoped statistics cache with post-commit generation invalidation, atomic authentication rate limits | Hosted configuration and capacity review |
+| Background jobs | Atomic Ticket/outbox writes, bounded dispatcher, durable result deduplication and recovery tests | Dispatcher scheduling and hosted worker rollout |
+| Quality and deployment | Backend, Frontend, Docker, PostgreSQL, Redis and Worker CI; restore and restart exercises | Restore hosted availability, verify hosted backups and operational controls |
 | UI and AI | React/TypeScript, Tailwind, responsive sidebar/forms/table/detail, modal, success notice, keyboard and empty/loading/error states | Dependency maintenance; AI is planned for Month 06 |
 
-The published source has **12 business endpoints**: identity (3), Organizations
-(3), Ticket creation/list/detail (3), Comment GET/POST (2) and Ticket priority PUT
-(1), plus two health endpoints. They shipped through
-[PR #49](https://github.com/ozdemirr1/opsdesk/pull/49); the 22-endpoint design
-inventory remains a target, not a delivered count.
+The published source has **13 business endpoints** covering identity (3),
+Organizations (3), Ticket creation/list/detail (3), comments (2), Ticket priority
+(1) and scoped Ticket statistics (1), plus two health endpoints.
 
-## Verification evidence
+
+## Current verification
+
+All six CI workflows passed on merge commit `9acca51` after
+[PR #54](https://github.com/ozdemirr1/opsdesk/pull/54).
+The 4 December acceptance rebuilt source `46a785d`, started a fresh Compose
+environment, created a Ticket and observed its durable worker result. The same
+result survived restart. A failed migration prevented API and worker startup.
+See the [Month 5 report](https://github.com/ozdemirr1/ai-backend-bootcamp/blob/main/monthly-reports/month-05.md).
+
+## Historical verification — November release
 
 Separate test groups and environments; these are not a combined test total:
 
@@ -102,30 +118,15 @@ protected workspace screens. The protected workspace flow shipped in PR #47; cre
 shipped in PR #49 and passed the 2 November hosted persistence check. See
 [project status](docs/project-status.md) for dated evidence and remaining gates.
 
-The multi-stage image now packages the existing frontend and runs non-root,
-with local static-file and health checks. Docker build CI now runs alongside
-the existing backend/frontend workflows; controlled failure and recovery are
-documented in the [Docker guide](docs/docker.md). Next: Week 17 review and handoff.
-Compose, Redis and Celery remain subsequent Month 05 work;
-AI summarization, priority/category suggestions and evaluations remain Month 06.
-The broader backend release issue R01 is still open: this smaller workspace preview
-does not fulfill its complete feature and operational acceptance criteria.
+The [Docker guide](docs/docker.md) records image build and failure diagnosis.
+The [statistics contract](docs/api-contract.md#week-19-scoped-ticket-statistics-17-november-2026)
+defines the authorized Ticket counts. Optional cache-aside uses post-commit
+generation invalidation to keep delayed fills on their original generation.
+See [Redis cache behavior](docs/redis-cache.md) for freshness and failure limits.
 
-
-Week 19 local development adds an uncached, authorized Ticket statistics endpoint.
-See the [statistics contract](docs/api-contract.md#week-19-scoped-ticket-statistics-17-november-2026).
-Local checks on 17 November passed 808 non-integration and 286 guarded PostgreSQL data tests; Alembic reported no schema drift. This working-branch addition is not a deployment claim.
-
-Optional Ticket statistics cache-aside is now available for local learning,
-disabled by default. See [Redis cache configuration and limits](docs/redis-cache.md).
-Post-commit invalidation and the stale-fill race remain pending; no hosted enablement
-is claimed.
-
-
-Authentication rate limiting is available as a default-disabled local opt-in.
-See [the login/register limiter contract](docs/auth-rate-limiting.md) for thresholds,
-proxy trust, fail-closed behavior and test boundaries. It is not enabled in the
-hosted preview by this increment.
+Authentication rate limiting is available as a default-disabled opt-in.
+See [the limiter contract](docs/auth-rate-limiting.md) for thresholds, proxy
+trust and fail-closed behavior. Hosted enablement remains an operational task.
 
 ## Background job learning foundation
 

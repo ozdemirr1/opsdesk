@@ -577,7 +577,7 @@ Railway deployment healthchecks are not continuous uptime monitoring.
 
 ## Combined frontend and API preview
 
-Railpack builds the Python application and the React frontend in one image.
+The Dockerfile builds the Python application and the React frontend in one image.
 Node.js 24 is used during the frontend build. FastAPI serves the generated
 `frontend/dist` files at `/`, `/favicon.svg`, and `/assets`.
 
@@ -588,12 +588,13 @@ Frontend serving is optional and enabled through
 `OPSDESK_FRONTEND_DIST_DIR`. When enabled, an incomplete frontend build
 prevents application startup.
 
-Tickets remain mock data. Registration, login, and session checks use the API.
+Tickets, comments and priority changes use the API and PostgreSQL.
+The frontend calls the API with the authenticated session and current organization.
 
 Local verification on 19 October: 506 non-integration backend tests passed
 with 160 database/schema tests deselected, and the same-origin frontend build
-succeeded. The preview is now hosted; see [project status](project-status.md)
-for the 25 October recovery, deployed source and remaining operational checks.
+succeeded. This historical result is recorded alongside the 25 October recovery.
+See [project status](project-status.md) for current availability and acceptance.
 
 ## Isolated release recovery evidence
 
