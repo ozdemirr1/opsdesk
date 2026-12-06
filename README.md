@@ -52,7 +52,7 @@ navigation.
 | Redis | Optional scoped statistics cache with post-commit generation invalidation, atomic authentication rate limits | Hosted configuration and capacity review |
 | Background jobs | Atomic Ticket/outbox writes, bounded dispatcher, durable result deduplication and recovery tests | Dispatcher scheduling and hosted worker rollout |
 | Quality and deployment | Backend, Frontend, Docker, PostgreSQL, Redis and Worker CI; restore and restart exercises | Restore hosted availability, verify hosted backups and operational controls |
-| UI and AI | React/TypeScript, Tailwind, responsive sidebar/forms/table/detail, modal, success notice, keyboard and empty/loading/error states | Dependency maintenance; AI is planned for Month 06 |
+| UI and AI | React/TypeScript, Tailwind, responsive sidebar/forms/table/detail, modal, success notice, keyboard and empty/loading/error states | Dependency maintenance and [planned staff-reviewed AI summaries, categories and priorities](https://github.com/ozdemirr1/ai-backend-bootcamp/blob/cd1675d9f866c00c44ab4524120732922616ed3b/monthly-plans/month-06.md) |
 
 The published source has **13 business endpoints** covering identity (3),
 Organizations (3), Ticket creation/list/detail (3), comments (2), Ticket priority
