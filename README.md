@@ -9,9 +9,21 @@ full-stack learning documented in my
 ## Current availability — 6 December 2026
 
 The hosted preview homepage and readiness endpoint returned HTTP 404 on
-6 December. Use the [local Compose setup](docs/compose.md) to run OpsDesk.
-Month 5 development acceptance and all six CI workflows passed on the merged
-source. See the [current project status](docs/project-status.md).
+6 December. See the [current project status](docs/project-status.md) for the
+hosting follow-up and [GitHub Actions](https://github.com/ozdemirr1/opsdesk/actions?query=branch%3Amain)
+for the latest checks on `main`.
+
+## Try OpsDesk locally
+
+Follow the [local Compose setup](docs/compose.md), then open
+`http://127.0.0.1:8089`. Register with a made-up email and a demo-only password,
+or sign in with an existing local account. Create or select a workspace, then
+choose **New ticket** to add a sample Ticket with made-up data. You can search, filter by status
+and page through Tickets. Agents, admins and owners can change priority when
+the Ticket state allows it. The backend checks each request.
+
+The browser keeps the access token in memory. Reloading requires another login.
+Signing out clears the browser session without revoking the JWT on the server.
 
 ## Historical hosted preview — 2 November 2026
 
@@ -20,18 +32,8 @@ registration/login, workspace creation/selection, real Ticket creation/list/deta
 persisted comments, staff priority changes and logout/relogin work against FastAPI
 and hosted PostgreSQL. Search/filter and reload were also checked on 29 October;
 see the dated evidence rather than treating all checks as one fresh run.
-FastAPI serves the React build and API from the same origin; Railway follows `main`.
-
-Use a made-up email such as `your-name-demo@example.com` and a password used only
-for this demo. Accounts may be reset; do not enter real customer/support data.
-Tokens stay in memory, so reloading requires login again. Sign-out clears the
-browser session; it is not server-side JWT revocation.
-
-**Sign in to access your workspaces and Tickets.** A new workspace starts empty;
-use New ticket to add a record. Search, status filters and pagination use the real
-API. Agent/admin/owner priority controls depend on current role and Ticket state;
-the server checks authorization independently. Assignment, status transitions,
-membership administration and AI are not yet implemented.
+At that checkpoint, FastAPI served the React build and API from the same origin
+on Railway.
 
 ![Live Ticket detail with persisted comment and priority, 2 November 2026](docs/images/ticket-detail-2026-11-02.png)
 
@@ -58,8 +60,7 @@ The published source has **13 business endpoints** covering identity (3),
 Organizations (3), Ticket creation/list/detail (3), comments (2), Ticket priority
 (1) and scoped Ticket statistics (1), plus two health endpoints.
 
-
-## Current verification
+## Month 5 acceptance — 4 December 2026
 
 All six CI workflows passed on merge commit `9acca51` after
 [PR #54](https://github.com/ozdemirr1/opsdesk/pull/54).
