@@ -60,6 +60,19 @@ The published source has **13 business endpoints** covering identity (3),
 Organizations (3), Ticket creation/list/detail (3), comments (2), Ticket priority
 (1) and scoped Ticket statistics (1), plus two health endpoints.
 
+## Ticket summary provider
+
+The backend summary service accepts ticket text and delegates to a provider.
+The Responses API adapter requests one Turkish sentence grounded in the ticket,
+caps output at 64 tokens and rejects incomplete or blank responses.
+The real provider reads `OPENAI_API_KEY` and `OPENAI_MODEL` from the server
+environment when its context manager opens. Test the service and SDK request
+locally with a fake provider and an in-memory HTTP transport:
+
+```sh
+env -u OPENAI_API_KEY -u OPENAI_MODEL uv run --locked pytest -q tests/test_ticket_summary_service.py tests/test_openai_summary_provider.py
+```
+
 ## Month 5 acceptance — 4 December 2026
 
 All six CI workflows passed on merge commit `9acca51` after
