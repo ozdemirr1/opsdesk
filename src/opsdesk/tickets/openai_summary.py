@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from openai import OpenAI
+from openai.types.responses import Response
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -23,7 +24,10 @@ class OpenAISummaryProvider:
         self.model = model
 
     def summarize(self, ticket_text: str) -> str:
-        response = self.client.responses.create(
+        return self.summary_text(self.request_summary(ticket_text))
+
+    def request_summary(self, ticket_text: str) -> Response:
+        return self.client.responses.create(
             model=self.model,
             instructions=(
                 "Summarize the ticket in a single Turkish sentence "
@@ -33,6 +37,9 @@ class OpenAISummaryProvider:
             max_output_tokens=64,
             store=False,
         )
+
+    @staticmethod
+    def summary_text(response: Response) -> str:
         summary = (response.output_text or "").strip()
         if response.status != "completed" or not summary:
             raise ValueError("Incomplete or empty summary response.")

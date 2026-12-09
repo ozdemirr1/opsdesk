@@ -73,6 +73,13 @@ locally with a fake provider and an in-memory HTTP transport:
 env -u OPENAI_API_KEY -u OPENAI_MODEL uv run --locked pytest -q tests/test_ticket_summary_service.py tests/test_openai_summary_provider.py
 ```
 
+For a single paid measurement on the fixed synthetic ticket, set the server-side
+API key and `OPENAI_MODEL=gpt-5.4-mini` in the same shell, then run
+`.venv/bin/python scripts/measure_ticket_summary.py`. The script uses a
+20-second SDK timeout and zero retries. It prints a local JSON measurement
+followed by the accepted summary on success. Missing usage stays null.
+The case ID stays in the local record.
+
 ## Month 5 acceptance — 4 December 2026
 
 All six CI workflows passed on merge commit `9acca51` after

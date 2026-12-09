@@ -1,4 +1,6 @@
 import json
+import runpy
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx2
@@ -122,3 +124,56 @@ def test_provider_reads_environment_settings_on_creation(monkeypatch):
             assert provider.client is create_client.return_value.__enter__.return_value
             assert provider.model == "test-model"
         create_client.return_value.__exit__.assert_called_once()
+
+
+@pytest.mark.parametrize("outcome", ["completed", "incomplete", "timeout"])
+def test_measurement_cli_reports_one_synthetic_attempt(monkeypatch, capsys, outcome):
+    requests = []
+    ticket = (
+        "Title: Blank page after sign-in\n"
+        "Description: I signed in twice. Both times the page stayed blank."
+    )
+
+    def handle(request):
+        requests.append(request)
+        payload = json.loads(request.content)
+        assert payload["input"] == ticket
+        assert payload["max_output_tokens"] == 64
+        assert payload["store"] is False
+        assert b"DEMO-THU-01" not in request.content
+        if outcome == "timeout":
+            raise httpx2.ReadTimeout("Simulated timeout", request=request)
+        body = summary_response(outcome, "Synthetic summary.").json()
+        body["usage"] = {"input_tokens": 11, "output_tokens": 4, "total_tokens": 15}
+        return httpx2.Response(200, json=body)
+
+    def offline_client(**settings):
+        assert settings["max_retries"] == 0
+        assert settings["timeout"] == 20.0
+        return OpenAI(
+            **settings,
+            http_client=httpx2.Client(transport=httpx2.MockTransport(handle)),
+        )
+
+    monkeypatch.setenv("OPENAI_MODEL", "gpt-5.4-mini")
+    monkeypatch.setenv("OPENAI_API_KEY", "unused-test-value")
+    monkeypatch.setattr("openai.OpenAI", offline_client)
+    script = (
+        Path(__file__).resolve().parents[1] / "scripts" / "measure_ticket_summary.py"
+    )
+    exit_code = runpy.run_path(str(script))["main"]()
+
+    lines = capsys.readouterr().out.splitlines()
+    record = json.loads(lines[0])
+    assert record["attempts"] == len(requests) == 1
+    assert record["case_id"] == "DEMO-THU-01"
+    assert record["status"] == outcome
+    assert record["duration_ms"] >= 0
+    assert record["input_tokens"] == (None if outcome == "timeout" else 11)
+    assert record["output_tokens"] == (None if outcome == "timeout" else 4)
+    assert "unused-test-value" not in lines[0]
+    assert "page stayed blank" not in lines[0]
+    if outcome == "incomplete":
+        assert record["reason"] == "max_output_tokens"
+    assert lines[1:] == (["Synthetic summary."] if outcome == "completed" else [])
+    assert exit_code == (0 if outcome == "completed" else 1)
