@@ -1,10 +1,16 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from openai import OpenAI
+from openai import APITimeoutError, InternalServerError, OpenAI, RateLimitError
 from openai.types.responses import Response
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from opsdesk.tickets.summary import (
+    SummaryQuotaExceeded,
+    SummaryResponseTimeout,
+    SummaryTemporarilyUnavailable,
+)
 
 
 class OpenAISettings(BaseSettings):
@@ -24,7 +30,21 @@ class OpenAISummaryProvider:
         self.model = model
 
     def summarize(self, ticket_text: str) -> str:
-        return self.summary_text(self.request_summary(ticket_text))
+        try:
+            response = self.request_summary(ticket_text)
+        except InternalServerError as exc:
+            if exc.status_code == 503:
+                raise SummaryTemporarilyUnavailable(
+                    "Summary provider is temporarily unavailable."
+                ) from exc
+            raise
+        except APITimeoutError as exc:
+            raise SummaryResponseTimeout("Summary request timed out.") from exc
+        except RateLimitError as exc:
+            if exc.code == "insufficient_quota":
+                raise SummaryQuotaExceeded("Summary provider quota exceeded.") from exc
+            raise
+        return self.summary_text(response)
 
     def request_summary(self, ticket_text: str) -> Response:
         return self.client.responses.create(
@@ -49,5 +69,5 @@ class OpenAISummaryProvider:
 @contextmanager
 def open_summary_provider() -> Iterator[OpenAISummaryProvider]:
     settings = OpenAISettings()
-    with OpenAI(api_key=settings.api_key.get_secret_value()) as client:
+    with OpenAI(api_key=settings.api_key.get_secret_value(), max_retries=0) as client:
         yield OpenAISummaryProvider(client, settings.model)

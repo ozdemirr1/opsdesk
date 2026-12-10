@@ -73,12 +73,19 @@ locally with a fake provider and an in-memory HTTP transport:
 env -u OPENAI_API_KEY -u OPENAI_MODEL uv run --locked pytest -q tests/test_ticket_summary_service.py tests/test_openai_summary_provider.py
 ```
 
+For each service invocation, a provider 503 triggers one retry after 250 ms.
+The provider factory disables SDK retries. Read timeouts and exhausted quota
+end the attempt immediately. Summary exceptions expose a fixed `user_message`
+for presentation while retaining the SDK exception as their cause.
+
 For a single paid measurement on the fixed synthetic ticket, set the server-side
 API key and `OPENAI_MODEL=gpt-5.4-mini` in the same shell, then run
 `.venv/bin/python scripts/measure_ticket_summary.py`. The script uses a
 20-second SDK timeout and zero retries. It prints a local JSON measurement
 followed by the accepted summary on success. Missing usage stays null.
-The case ID stays in the local record.
+The case ID stays in the local record. This measurement makes one attempt even
+on a 503. Failure messages go to standard error and measurement JSON goes to
+standard output.
 
 ## Month 5 acceptance — 4 December 2026
 

@@ -1,12 +1,14 @@
 """Measure one live Responses API request for the fixed synthetic ticket."""
 
 import json
+import sys
 from time import perf_counter
 
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError, OpenAI
 from pydantic import ValidationError
 
 from opsdesk.tickets.openai_summary import OpenAISettings, OpenAISummaryProvider
+from opsdesk.tickets.summary import SummaryResponseTimeout, SummaryUnavailable
 
 TICKET = (
     "Title: Blank page after sign-in\n"
@@ -55,6 +57,12 @@ def measure(provider: OpenAISummaryProvider) -> int:
     record["duration_ms"] = round((perf_counter() - start) * 1000)
     print(json.dumps(record))
     if summary is None:
+        message = (
+            SummaryResponseTimeout.user_message
+            if record["status"] == "timeout"
+            else SummaryUnavailable.user_message
+        )
+        print(message, file=sys.stderr)
         return 1
     print(summary)
     return 0
@@ -64,7 +72,7 @@ def main() -> int:
     try:
         settings = OpenAISettings()
     except ValidationError:
-        print("Set OPENAI_API_KEY and OPENAI_MODEL in this terminal.")
+        print(SummaryUnavailable.user_message, file=sys.stderr)
         return 2
     if settings.model != MODEL:
         print(f"This measurement requires OPENAI_MODEL={MODEL}.")

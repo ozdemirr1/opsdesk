@@ -1,4 +1,23 @@
+from time import sleep
 from typing import Protocol
+
+
+class SummaryUnavailable(Exception):
+    user_message = "Summary is currently unavailable. Please try again later."
+
+
+class SummaryTemporarilyUnavailable(SummaryUnavailable):
+    pass
+
+
+class SummaryResponseTimeout(SummaryUnavailable):
+    user_message = (
+        "We did not receive the summary response in time. Please try again shortly."
+    )
+
+
+class SummaryQuotaExceeded(SummaryUnavailable):
+    pass
 
 
 class SummaryProvider(Protocol):
@@ -10,4 +29,8 @@ class TicketSummaryService:
         self.provider = provider
 
     def summarize(self, ticket_text: str) -> str:
-        return self.provider.summarize(ticket_text)
+        try:
+            return self.provider.summarize(ticket_text)
+        except SummaryTemporarilyUnavailable:
+            sleep(0.25)
+            return self.provider.summarize(ticket_text)
