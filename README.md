@@ -87,6 +87,13 @@ The case ID stays in the local record. This measurement makes one attempt even
 on a 503. Failure messages go to standard error and measurement JSON goes to
 standard output.
 
+The [v1 summary cases](evals/ticket_summaries/v1.json) contain eight synthetic
+development tickets in English and Turkish. Each fact includes a quotation
+from the ticket. Run `.venv/bin/python scripts/check_summary_cases.py` to
+validate the fields, unique case IDs and source quotations. Pass a JSON path
+to check another version. Review candidate summaries by hand for changes in
+scope, attribution, outcome and cause.
+
 ## Month 5 acceptance — 4 December 2026
 
 All six CI workflows passed on merge commit `9acca51` after
