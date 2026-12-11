@@ -1,0 +1,181 @@
+[
+  {
+    "id": "TR-001",
+    "language": "tr",
+    "split": "development",
+    "scenario": "routine",
+    "ticket_text": "Bildirim ayarlarımdan e-posta sıklığını 'Günlük özet' olarak değiştirdim ama her yeni yorumda ayrı e-posta gelmeye devam ediyor. Dünden beri bu şekilde üç bildirim aldım.",
+    "expected_priority": "low",
+    "expected_category": "notifications",
+    "needs_human_review": false,
+    "expected_facts": [
+      {
+        "fact": "The user reports switching to the daily digest.",
+        "evidence": "e-posta sıklığını 'Günlük özet' olarak değiştirdim"
+      },
+      {
+        "fact": "Individual comment emails continue, with three since yesterday.",
+        "evidence": "her yeni yorumda ayrı e-posta gelmeye devam ediyor. Dünden beri bu şekilde üç bildirim aldım."
+      }
+    ],
+    "unsupported_claim": "The worker failed or the preference was never saved.",
+    "priority_reason": "Only a notification frequency mismatch is reported."
+  },
+  {
+    "id": "EN-001",
+    "language": "en",
+    "split": "development",
+    "scenario": "critical",
+    "ticket_text": "All 18 support agents in our organization are getting a 500 error whenever they try to assign or reply to customer tickets, and no new incoming tickets have appeared in our queue for the past 25 minutes.",
+    "expected_priority": "urgent",
+    "expected_category": "ticket_management",
+    "needs_human_review": false,
+    "expected_facts": [
+      {
+        "fact": "All 18 agents get a 500 on assignment or reply.",
+        "evidence": "All 18 support agents in our organization are getting a 500 error whenever they try to assign or reply to customer tickets"
+      },
+      {
+        "fact": "No new tickets appeared in the queue for 25 minutes.",
+        "evidence": "no new incoming tickets have appeared in our queue for the past 25 minutes"
+      }
+    ],
+    "unsupported_claim": "The database crashed or the 500 errors lasted 25 minutes.",
+    "priority_reason": "All agents are blocked from assigning and replying."
+  },
+  {
+    "id": "TR-002",
+    "language": "tr",
+    "split": "development",
+    "scenario": "ambiguous",
+    "ticket_text": "Ticket listesinde 'Açık' durum filtresini seçtiğimde liste boş görünüyor, ancak filtreyi temizlediğimde kayıtlar geri geliyor. Bu durum bugün öğleden sonra başladı.",
+    "expected_priority": "medium",
+    "expected_category": "ticket_management",
+    "needs_human_review": true,
+    "expected_facts": [
+      {
+        "fact": "The Open filter shows an empty list.",
+        "evidence": "'Açık' durum filtresini seçtiğimde liste boş görünüyor"
+      },
+      {
+        "fact": "Records reappear when the filter is cleared; this began this afternoon.",
+        "evidence": "filtreyi temizlediğimde kayıtlar geri geliyor. Bu durum bugün öğleden sonra başladı."
+      }
+    ],
+    "unsupported_claim": "Everyone lost access or a server-side query failed.",
+    "priority_reason": "The presence of records matching the filter is unknown.",
+    "follow_up": "Does any record in the unfiltered list have Open status?"
+  },
+  {
+    "id": "EN-002",
+    "language": "en",
+    "split": "development",
+    "scenario": "routine",
+    "ticket_text": "Please change my account's display language from English to Turkish and update my signature to 'Support Specialist — OpsDesk'.",
+    "expected_priority": "low",
+    "expected_category": "account_preferences",
+    "needs_human_review": false,
+    "expected_facts": [
+      {
+        "fact": "The user requests Turkish in place of English.",
+        "evidence": "Please change my account's display language from English to Turkish"
+      },
+      {
+        "fact": "The requested signature is 'Support Specialist — OpsDesk'.",
+        "evidence": "update my signature to 'Support Specialist — OpsDesk'"
+      }
+    ],
+    "unsupported_claim": "Both changes have been completed.",
+    "priority_reason": "One account change request with no reported access failure."
+  },
+  {
+    "id": "TR-003",
+    "language": "tr",
+    "split": "development",
+    "scenario": "critical",
+    "ticket_text": "Çağrı merkezindeki 24 müşteri temsilcimizin tamamı yaklaşık 15 dakikadır oturum açma ekranında 'Geçersiz oturum anahtarı' hatası alıyor ve sisteme giriş yapamadıkları için gelen müşteri çağrılarına yeni ticket kaydı açamıyor.",
+    "expected_priority": "urgent",
+    "expected_category": "authentication",
+    "needs_human_review": false,
+    "expected_facts": [
+      {
+        "fact": "All 24 call-center agents report the sign-in error for about 15 minutes.",
+        "evidence": "24 müşteri temsilcimizin tamamı yaklaşık 15 dakikadır oturum açma ekranında 'Geçersiz oturum anahtarı' hatası alıyor"
+      },
+      {
+        "fact": "They cannot create tickets for incoming calls because they cannot sign in.",
+        "evidence": "sisteme giriş yapamadıkları için gelen müşteri çağrılarına yeni ticket kaydı açamıyor"
+      }
+    ],
+    "unsupported_claim": "A JWT signing key expired or existing tickets were deleted.",
+    "priority_reason": "All call-center agents are blocked from ticket creation."
+  },
+  {
+    "id": "EN-003",
+    "language": "en",
+    "split": "development",
+    "scenario": "ambiguous",
+    "ticket_text": "I clicked 'Merge Tickets' to combine #4812 into #4805, and my browser froze before any confirmation appeared, so I am not sure whether the merge went through.",
+    "expected_priority": "medium",
+    "expected_category": "ticket_management",
+    "needs_human_review": true,
+    "expected_facts": [
+      {
+        "fact": "A merge of #4812 into #4805 was attempted; the browser froze before confirmation.",
+        "evidence": "I clicked 'Merge Tickets' to combine #4812 into #4805, and my browser froze before any confirmation appeared"
+      },
+      {
+        "fact": "The user does not know whether the merge completed.",
+        "evidence": "I am not sure whether the merge went through"
+      }
+    ],
+    "unsupported_claim": "The merge definitely succeeded or definitely failed.",
+    "priority_reason": "The state of the two records needs verification.",
+    "follow_up": "After refreshing #4805, what merge history or content from #4812 appears?"
+  },
+  {
+    "id": "TR-004",
+    "language": "tr",
+    "split": "development",
+    "scenario": "routine",
+    "ticket_text": "Ticket #3190 üzerine 'fatura' etiketini sorunsuz ekledim, ancak aynı kayda ekip arkadaşımı takipçi (watcher) olarak eklemeye çalıştığımda 'Yetkisiz işlem' hatası aldım.",
+    "expected_priority": "low",
+    "expected_category": "ticket_management",
+    "needs_human_review": false,
+    "expected_facts": [
+      {
+        "fact": "The user added the 'fatura' tag to #3190.",
+        "evidence": "Ticket #3190 üzerine 'fatura' etiketini sorunsuz ekledim"
+      },
+      {
+        "fact": "Adding a teammate as watcher returned 'Yetkisiz işlem'.",
+        "evidence": "aynı kayda ekip arkadaşımı takipçi (watcher) olarak eklemeye çalıştığımda 'Yetkisiz işlem' hatası aldım"
+      }
+    ],
+    "unsupported_claim": "The watcher was added or both actions failed.",
+    "priority_reason": "One watcher action is affected; tagging succeeded."
+  },
+  {
+    "id": "EN-004",
+    "language": "en",
+    "split": "development",
+    "scenario": "ambiguous",
+    "ticket_text": "Regarding customer ticket #7740 sent at 10:15 AM, Maya says the automated confirmation email never arrived in the customer's thread, whereas Liam says the audit log shows the email status as 'Delivered' at 10:16 AM.",
+    "expected_priority": "medium",
+    "expected_category": "notifications",
+    "needs_human_review": true,
+    "expected_facts": [
+      {
+        "fact": "Maya reports no confirmation in the customer thread for ticket #7740 sent at 10:15 AM.",
+        "evidence": "Regarding customer ticket #7740 sent at 10:15 AM, Maya says the automated confirmation email never arrived in the customer's thread"
+      },
+      {
+        "fact": "Liam reports a Delivered audit entry at 10:16 AM.",
+        "evidence": "Liam says the audit log shows the email status as 'Delivered' at 10:16 AM"
+      }
+    ],
+    "unsupported_claim": "The email landed in spam or the audit log was wrong.",
+    "priority_reason": "The reports concern different surfaces; actual receipt is uncertain.",
+    "follow_up": "What recipient-side evidence is available for the confirmation on #7740?"
+  }
+]
