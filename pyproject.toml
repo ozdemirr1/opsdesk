@@ -10,6 +10,7 @@ dependencies = [
     "celery[redis]==5.7.0",
     "email-validator>=2.3,<3",
     "fastapi>=0.141.1",
+    "openai>=3.66.0",
     "psycopg[binary]>=3.3,<4",
     "pwdlib[argon2]>=0.3.1,<0.4",
     "pydantic-settings>=2.15.0",
