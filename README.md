@@ -94,6 +94,9 @@ validate the fields, unique case IDs and source quotations. Pass a JSON path
 to check another version. Review candidate summaries by hand for changes in
 scope, attribution, outcome and cause.
 
+The [v1 ticket suggestion design](docs/ticket-suggestions.md) defines the five
+output fields, category vocabulary and review criteria for these cases.
+
 ## Month 5 acceptance — 4 December 2026
 
 All six CI workflows passed on merge commit `9acca51` after
