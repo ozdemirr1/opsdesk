@@ -44,6 +44,36 @@ suggestion starts as `pending`, including when `needs_human_review` is false.
 An authorized reviewer can accept or reject it. Only acceptance can apply
 the proposed priority to the ticket.
 
+## PostgreSQL storage
+
+[Revision c92026d00103](../migrations/versions/c92026d00103_create_ticket_suggestions.py)
+creates `ticket_suggestions` for the [synchronous row model](../src/opsdesk/db/models/ticket_suggestion.py).
+The application supplies the job UUID and the priority observed at analysis time.
+The job UUID is unique. Separate jobs may analyze the same ticket. The table
+keeps the original and suggested priorities together for a later review.
+
+Both the ticket and the optional reviewer membership reference their parent
+through `organization_id` and the corresponding ID. These foreign keys restrict
+parent deletion. The service must still check access, active membership and role.
+A pending row has no reviewer or review time. Accepted and rejected rows require
+both. The review check enforces the shape of a row. Staff authorization and
+state transitions belong to the review workflow.
+
+The model name and prompt version identify the analysis. Duration is measured
+in milliseconds. Missing token counts stay null so reports can distinguish
+unknown usage from a measured zero. The history index orders suggestions by
+creation time and ID within an organization and ticket.
+
+With the [guarded test settings](development.md) configured, run the suites
+one at a time on the empty local product test database. The schema suite
+exercises downgrade and upgrade. The data suite checks mismatched references,
+review combinations, repeated jobs, text limits and usage constraints.
+
+```sh
+.venv/bin/python scripts/ci/run_postgresql.py schema
+.venv/bin/python scripts/ci/run_postgresql.py data
+```
+
 ## Category vocabulary
 
 Choose the operation where the user reports the problem or requests a change.

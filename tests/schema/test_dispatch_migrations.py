@@ -23,6 +23,7 @@ def test_dispatch_migration_preserves_existing_event_and_result(request):
     config = Config("alembic.ini")
     event_id = uuid4()
     tables = [
+        "ticket_suggestions",
         "notification_results",
         "notification_events",
         "comments",
@@ -48,7 +49,7 @@ def test_dispatch_migration_preserves_existing_event_and_result(request):
             )
             assert (
                 c.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
-                == "b82026d00102"
+                == "c92026d00103"
             )
             for table in tables:
                 assert (

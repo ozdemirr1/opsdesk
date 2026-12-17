@@ -108,6 +108,10 @@ and SDK request tests with an in-memory HTTP transport:
 env -u OPENAI_API_KEY -u OPENAI_MODEL uv run --locked pytest -q tests/test_ticket_suggestion.py tests/test_openai_suggestion_provider.py
 ```
 
+The [suggestion table](docs/ticket-suggestions.md#postgresql-storage) enforces
+organization-scoped ticket and reviewer references, one suggestion per job
+and consistent review metadata. See the [guarded PostgreSQL checks](docs/development.md).
+
 ## Month 5 acceptance — 4 December 2026
 
 All six CI workflows passed on merge commit `9acca51` after
@@ -130,8 +134,8 @@ Separate test groups and environments; these are not a combined test total:
 | Recovery rehearsal | Synthetic rows and sequence values matched after dump/restore; prior runtime read succeeded | 2 November |
 
 At that release checkpoint, source/test/hosted schema was `84c2f9a17d60`.
-Current source and isolated test head is `b82026d00102` (4 December); this does
-not claim a hosted migration. Hosted comment privileges were
+Source and isolated test head advanced to `b82026d00102` on 4 December
+and `c92026d00103` on 18 December. Hosted comment privileges were
 repaired with narrow grants and rechecked; readiness alone did not detect their
 absence. The last verified development schema remains `31be9023cfb2`.
 Read the [recovery record and boundaries](docs/release-recovery.md),
