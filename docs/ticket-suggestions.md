@@ -14,9 +14,28 @@ The [development cases](../evals/ticket_summaries/v1.json) provide the label exa
 Pydantic trims the summary and reason before checking their lengths. It rejects
 extra fields and requires a JSON boolean for `needs_human_review`. The
 [OpenAI adapter](../src/opsdesk/tickets/openai_suggestion.py) passes the model
-as `text_format` to `responses.parse`. It returns the parsed suggestion only
-for a completed response. The request uses `store=False` and a 1,024-token
-output cap. The provider factory sets a 20-second timeout and disables SDK retries.
+as `text_format` to `responses.parse`. Setting `parse_as=None` keeps the strict
+request schema and defers local validation until the adapter checks completion
+and refusal. This preserves the stop reason even if the JSON ends mid-field.
+The request uses `store=False` and a 1,024-token output cap. The provider
+factory sets a 20-second timeout and disables SDK retries.
+
+## Response handling
+
+| Observed response | Adapter outcome |
+| --- | --- |
+| Incomplete with `max_output_tokens`, even with valid JSON | `SuggestionTokenLimitExceeded`, a subtype of `SuggestionIncomplete` |
+| Other unfinished response or message, including a content filter stop | `SuggestionIncomplete` |
+| Completed response containing a refusal, even alongside valid text | `SuggestionRefused` |
+| Missing or multiple final outputs, malformed JSON or a failed field check | `SuggestionInvalidOutput` |
+| One completed final output that passes validation, including a request for human review | `TicketSuggestion` |
+
+The adapter ignores commentary text and accepts final answers with an explicit
+`final_answer` phase or no phase. For these four failures, catch
+`SuggestionError` and use its fixed `user_message` to direct staff to review
+the original ticket manually. No suggestion is returned. Avoid replaying
+the same request automatically. For repeated output-limit failures, review
+the prompt and token budget before another attempt.
 
 ## Review policy
 

@@ -99,7 +99,10 @@ scope, attribution, outcome and cause.
 The [v1 contract](docs/ticket-suggestions.md) defines five required fields,
 four categories and the review policy. The suggestion provider uses the
 Responses API with `TicketSuggestion` as its Pydantic output schema.
-Run the validation and SDK request tests with an in-memory HTTP transport:
+The adapter checks completion and refusal before validating JSON. The
+[response handling guide](docs/ticket-suggestions.md#response-handling)
+lists the four error types and the manual review path. Run the validation
+and SDK request tests with an in-memory HTTP transport:
 
 ```sh
 env -u OPENAI_API_KEY -u OPENAI_MODEL uv run --locked pytest -q tests/test_ticket_suggestion.py tests/test_openai_suggestion_provider.py
