@@ -94,8 +94,16 @@ validate the fields, unique case IDs and source quotations. Pass a JSON path
 to check another version. Review candidate summaries by hand for changes in
 scope, attribution, outcome and cause.
 
-The [v1 ticket suggestion design](docs/ticket-suggestions.md) defines the five
-output fields, category vocabulary and review criteria for these cases.
+## Structured ticket suggestions
+
+The [v1 contract](docs/ticket-suggestions.md) defines five required fields,
+four categories and the review policy. The suggestion provider uses the
+Responses API with `TicketSuggestion` as its Pydantic output schema.
+Run the validation and SDK request tests with an in-memory HTTP transport:
+
+```sh
+env -u OPENAI_API_KEY -u OPENAI_MODEL uv run --locked pytest -q tests/test_ticket_suggestion.py tests/test_openai_suggestion_provider.py
+```
 
 ## Month 5 acceptance — 4 December 2026
 
