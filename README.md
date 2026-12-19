@@ -110,7 +110,9 @@ env -u OPENAI_API_KEY -u OPENAI_MODEL uv run --locked pytest -q tests/test_ticke
 
 The [suggestion table](docs/ticket-suggestions.md#postgresql-storage) enforces
 organization-scoped ticket and reviewer references, one suggestion per job
-and consistent review metadata. See the [guarded PostgreSQL checks](docs/development.md).
+and consistent review metadata. The [suggestion service](docs/ticket-suggestions.md#saving-and-reading-a-suggestion)
+rechecks staff access and ticket freshness before saving a pending suggestion.
+It leaves the ticket's priority unchanged. See the [guarded PostgreSQL checks](docs/development.md).
 
 ## Month 5 acceptance — 4 December 2026
 

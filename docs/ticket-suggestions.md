@@ -74,6 +74,40 @@ review combinations, repeated jobs, text limits and usage constraints.
 .venv/bin/python scripts/ci/run_postgresql.py data
 ```
 
+## Saving and reading a suggestion
+
+Use [TicketSuggestionService](../src/opsdesk/tickets/suggestion_service.py)
+with the [SQLAlchemy repository](../src/opsdesk/db/repositories/ticket_suggestions.py)
+and a ticket transaction bound to the same dedicated synchronous Session.
+
+1. Call `prepare` with the authenticated actor, organization, ticket and
+   server-generated job UUID. It checks active staff access and requires an
+   open or in-progress ticket. It returns a frozen ticket snapshot after
+   releasing the transaction and locks. Keep this snapshot inside the backend.
+2. Run the provider outside the transaction. Only send the required ticket
+   text. Skip persistence on refusal, incomplete output or validation failure.
+   The current provider returns the five validated fields. The caller supplies
+   model, prompt version, elapsed milliseconds and any known usage separately.
+3. Call `save_pending` with the original snapshot and validated suggestion.
+   The service revalidates the result and checks authorization again under lock.
+   A changed ticket, including a changed update timestamp, raises
+   `StaleSuggestionError`. A fresh analysis needs a new snapshot.
+   The repository flushes the insert. The service commits or rolls back.
+   The ticket and its priority remain unchanged.
+4. Call `get_for_ticket` with the authenticated actor, organization, ticket
+   and suggestion IDs. One query checks active staff visibility and all three
+   resource IDs. Missing and unauthorized records both return `None`.
+   Staff can read historical suggestions after a ticket closes.
+
+The snapshot covers the ticket row. Related comments have their own lifecycle.
+The pending record retains the original priority for later review. Worker
+dispatch and staff acceptance or rejection remain separate work.
+
+The [service tests](../tests/test_ticket_suggestion_service.py) exercise
+permission changes and validation. The [PostgreSQL tests](../tests/integration/test_ticket_suggestion_service.py)
+cover scoped access, intervening updates, duplicate jobs and a failure between
+flush and commit. Run the guarded data suite described above.
+
 ## Category vocabulary
 
 Choose the operation where the user reports the problem or requests a change.

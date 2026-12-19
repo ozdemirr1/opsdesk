@@ -42,6 +42,33 @@ class PriorityInputError(Exception):
     pass
 
 
+PRIORITY_ROLES = ("agent", "admin", "owner")
+
+
+def require_priority_ticket(context: TicketPriorityContext | None) -> Ticket:
+    if context is None:
+        raise TicketOrganizationAccessDeniedError
+    access = context.access
+    if access.actor_user is None or not access.actor_user.is_active:
+        raise TicketActorUnavailableError
+    member = access.actor_membership
+    if member is None or not member.is_active:
+        raise TicketOrganizationAccessDeniedError
+    if not access.organization.is_active:
+        raise TicketOrganizationSuspendedError
+    ticket = context.ticket
+    if ticket is None or (
+        member.role == "customer"
+        and ticket.requester_membership_id != member.membership_id
+    ):
+        raise TicketNotFoundError
+    if member.role not in PRIORITY_ROLES:
+        raise PriorityPermissionError
+    if ticket.status not in ("open", "in_progress"):
+        raise PriorityStateError
+    return ticket
+
+
 class TicketPriorityService:
     def __init__(
         self, repository: TicketPriorityRepository, transaction: TicketTransaction
@@ -70,26 +97,7 @@ class TicketPriorityService:
                 organization_id=organization_id,
                 ticket_id=ticket_id,
             )
-            if context is None:
-                raise TicketOrganizationAccessDeniedError
-            access = context.access
-            if access.actor_user is None or not access.actor_user.is_active:
-                raise TicketActorUnavailableError
-            member = access.actor_membership
-            if member is None or not member.is_active:
-                raise TicketOrganizationAccessDeniedError
-            if not access.organization.is_active:
-                raise TicketOrganizationSuspendedError
-            ticket = context.ticket
-            if ticket is None or (
-                member.role == "customer"
-                and ticket.requester_membership_id != member.membership_id
-            ):
-                raise TicketNotFoundError
-            if member.role not in ("agent", "admin", "owner"):
-                raise PriorityPermissionError
-            if ticket.status not in ("open", "in_progress"):
-                raise PriorityStateError
+            ticket = require_priority_ticket(context)
             # No-op is decided only after fresh scope, role and state checks.
             if ticket.priority != priority:
                 ticket = self._repository.set_priority(

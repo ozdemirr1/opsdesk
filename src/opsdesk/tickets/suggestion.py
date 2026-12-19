@@ -16,6 +16,7 @@ class TicketSuggestion(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
         strict=True,
+        revalidate_instances="always",
         str_strip_whitespace=True,
         hide_input_in_errors=True,
     )
