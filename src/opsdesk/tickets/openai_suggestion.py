@@ -26,14 +26,20 @@ INSTRUCTIONS = (
 
 
 class OpenAISuggestionProvider:
-    def __init__(self, client: OpenAI, model: str) -> None:
+    def __init__(
+        self, client: OpenAI, model: str, *, instructions: str = INSTRUCTIONS
+    ) -> None:
         self.client = client
         self.model = model
+        self.instructions = instructions
 
     def suggest(self, ticket_text: str) -> TicketSuggestion:
-        response = self.client.responses.parse(
+        return self.parse_suggestion(self.request_suggestion(ticket_text))
+
+    def request_suggestion(self, ticket_text: str) -> Response:
+        return self.client.responses.parse(
             model=self.model,
-            instructions=INSTRUCTIONS,
+            instructions=self.instructions,
             input=ticket_text,
             text_format=TicketSuggestion,
             # Inspect the stop reason before validating potentially truncated JSON.
@@ -41,6 +47,9 @@ class OpenAISuggestionProvider:
             max_output_tokens=1024,
             store=False,
         )
+
+    @staticmethod
+    def parse_suggestion(response: Response) -> TicketSuggestion:
         text = _completed_suggestion_text(response)
         try:
             return TicketSuggestion.model_validate_json(text)

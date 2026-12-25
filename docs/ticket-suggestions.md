@@ -1,7 +1,8 @@
 # Ticket suggestion contract · v1
 
 The [Pydantic model](../src/opsdesk/tickets/suggestion.py) requires five fields.
-The [development cases](../evals/ticket_summaries/v1.json) provide the label examples.
+The [original cases](../evals/ticket_summaries/v1.json) and the development
+examples in the [expanded dataset](../evals/ticket_summaries/v2.json) illustrate the labels.
 
 | Field | Type | Rule |
 | --- | --- | --- |
@@ -108,23 +109,80 @@ permission changes and validation. The [PostgreSQL tests](../tests/integration/t
 cover scoped access, intervening updates, duplicate jobs and a failure between
 flush and commit. Run the guarded data suite described above.
 
+## Comparing prompts on development cases
+
+Run the offline preview and the synthetic scoring tests from the repository root.
+
+```sh
+.venv/bin/python scripts/evaluate_suggestions.py
+.venv/bin/python -m pytest -q tests/test_suggestion_evaluation.py
+```
+
+The [runner](../scripts/evaluate_suggestions.py) uses the product instructions
+as V1. The V2 candidate adds guidance on current impact, hypothetical actions,
+quoted interface text and priority thresholds. Each of the 24 development
+tickets supplies the same input to both prompts. The six held-out IDs remain
+reserved. Keep the dataset and prompt revision with any measured report.
+
+For a separately budgeted live comparison, configure `OPENAI_MODEL` and
+`OPENAI_API_KEY` locally and pass `--live --max-calls 48` to the runner.
+A full comparison makes 48 attempts with SDK retries disabled. The limit
+counts calls. Actual cost depends on the model and token usage. HTTP 400,
+401, 402, 403, 404 or 429 stops the comparison early. A second run starts
+from the beginning and can incur additional charges.
+
+The JSON report includes case IDs, decisions and outcomes. Each prompt has
+a mean and nearest-rank p95 duration for the SDK request and local validation.
+Usage totals include reported values on unsuccessful outputs. Missing values
+have separate counts. Cached tokens are a subset of input tokens.
+
+For manual review, add `--save-local` to the same live command. Each run
+creates a private subdirectory under the Git-ignored `.eval-results/` directory.
+The runner appends one record per attempt to `attempts.jsonl`. It includes
+validated summaries and reasons for TR-010, EN-005, EN-011 and EN-012 only.
+Check whether each summary preserves the current impact, speaker, time and
+hypothetical actions. Review these four pairs separately from label scores.
+A completed run writes `report.json` with the decisions and prints aggregate
+scores and changes. The runner leaves the ticket database untouched. Keep
+local files out of version control.
+
+The [scorer](../scripts/score_suggestions.py) includes missing predictions
+in the accuracy denominator for every field. A missing prediction on an
+expected urgent ticket counts as a false negative. Precision uses the number
+of predicted urgent tickets. Recall uses all six expected urgent tickets,
+including the long and misleading cases. An empty denominator yields JSON
+`null`. For pooled precision, sum true positives and false positives across
+runs before dividing. Compare each field's improved and regressed IDs even
+when totals match. The offline transport test deliberately scripts one of
+each to verify that behavior.
+
 ## Category vocabulary
 
-Choose the operation where the user reports the problem or requests a change.
-Use downstream consequences to assess impact.
+Choose the feature the user is trying to use or change. When a symptom
+appears on another screen, check which feature is affected and what the
+user can still do. In TR-006 the old profile photo appears beside ticket
+comments. The user can still comment and manage tickets, so the photo
+belongs to `account_preferences`. The report leaves the cause unknown.
 
 | Category | Scope | Development examples |
 | --- | --- | --- |
-| `authentication` | Sign-in and session access. A sign-in failure can prevent ticket creation. | TR-003 |
-| `account_preferences` | Personal settings such as display language and signature. | EN-002 |
-| `notifications` | Message frequency, delivery and confirmation emails, including digest preferences. | TR-001, EN-004 |
-| `ticket_management` | Listing, filtering, assigning, replying, merging and managing watchers. | TR-002, EN-001, EN-003, TR-004 |
+| `authentication` | Sign-in, session access and password changes. | TR-003, EN-005, EN-007, EN-008 |
+| `account_preferences` | Personal settings such as display language, signature, time zone and profile photo. | EN-002, TR-005, TR-006 |
+| `notifications` | Message frequency, delivery and confirmation emails, including digest preferences. | TR-001, EN-004, EN-006 |
+| `ticket_management` | Listing, filtering, assigning, replying, merging and managing watchers. | TR-002, EN-001, EN-003, TR-004, TR-007, TR-008 |
 
 Keep the filter name in the summary or reason. Revisit a separate
 `ticket_filtering` category if it would change routing or support a distinct
 reporting need. Overlapping labels make the same case harder to label consistently.
 
 ## Evidence for priority and review
+
+- **EN-006** · `medium`. Missing assignment emails force manual dashboard
+  checks. The user can still find tickets and reply.
+- **TR-007** · `high`. The user cannot reply to any assigned ticket and has
+  14 requests waiting. Other staff can reply.
+- **EN-007** · `low`. The user requests password change instructions after
+  signing in successfully and reports no suspicious activity.
 
 - **TR-002** · `medium`, review required. The Open view is empty and records
   reappear after clearing the filter. Ask whether any visible record has Open

@@ -94,6 +94,23 @@ validate the fields, unique case IDs and source quotations. Pass a JSON path
 to check another version. Review candidate summaries by hand for changes in
 scope, attribution, outcome and cause.
 
+The [v2 evaluation dataset](evals/ticket_summaries/v2.json) preserves the
+eight original examples. It contains 24 development cases and six held-out
+cases across six scenario groups. Validate the file and inspect the comparison
+IDs offline with the following commands.
+
+```sh
+.venv/bin/python scripts/check_summary_cases.py evals/ticket_summaries/v2.json
+.venv/bin/python scripts/check_summary_cases.py --v2-development-ids
+```
+
+Use `load_v2_development_cases()` for prompt comparisons. It verifies both
+sets of IDs before returning the 24 development cases. Send only the ticket
+text as case input. Keep expected labels and evidence for scoring. Reserve
+the six held-out cases for a separate final evaluation.
+Preview the [prompt comparison](docs/ticket-suggestions.md#comparing-prompts-on-development-cases)
+offline with `.venv/bin/python scripts/evaluate_suggestions.py`.
+
 ## Structured ticket suggestions
 
 The [v1 contract](docs/ticket-suggestions.md) defines five required fields,
