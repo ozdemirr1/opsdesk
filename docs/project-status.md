@@ -1,6 +1,32 @@
-# Project status — 6 December 2026
+# Project status — 28 December 2026
 
-## Current checkpoint — Month 5 closed
+## Current checkpoint — Week 22
+
+[PR #59](https://github.com/ozdemirr1/opsdesk/pull/59) merged at
+[`d38ebc7`](https://github.com/ozdemirr1/opsdesk/commit/d38ebc720833e1e8d291d120513e2b6d22bbfa63).
+Backend, Frontend, Docker, PostgreSQL, Redis and Worker CI passed for that merge.
+
+- **AI workflow.** The [synchronous service](ticket-suggestions.md) authorizes a
+  staff member before model access, validates structured OpenAI output and
+  rechecks the ticket before storing a pending suggestion. Source migration
+  `c92026d00103` adds the [suggestion table](erd.md). Ticket priority stays unchanged.
+- **Integration evidence.** The [ten scenarios](ticket-suggestions.md#reproduce-the-suggestion-workflow)
+  combined the SDK with simulated HTTP responses and the guarded PostgreSQL
+  database. They covered success, authorization failures, invalid output,
+  refusal and rollback.
+- **Model evaluation.** A separate [live development comparison](https://github.com/ozdemirr1/ai-backend-bootcamp/blob/c9804c067c6437c34e890c280ee7457c2878138c/weekly-reports/week-22.md#live-development-comparison)
+  produced 48 valid responses across two prompts on 24 synthetic tickets.
+  V2 identified all six urgent cases with one false positive. V1 remains
+  the default. Six held-out cases remain reserved.
+- **Next steps.** Background AI jobs, staff review endpoints, accept/reject
+  actions and the dashboard review flow remain open. The [Celery worker](background-jobs.md)
+  currently handles notification simulation. Assignment and the full ticket
+  status workflow remain separate work.
+
+The hosted availability record below retains its original date. This checkpoint
+covers source and test evidence only.
+
+## Historical checkpoint — 6 December 2026 · Month 5 closed
 
 Week 20 merged through [PR #54](https://github.com/ozdemirr1/opsdesk/pull/54)
 at `9acca51`. Backend, Frontend, Docker, PostgreSQL, Redis and Worker CI all
@@ -12,6 +38,58 @@ See the [Month 5 report](https://github.com/ozdemirr1/ai-backend-bootcamp/blob/m
 On 6 December, the hosted homepage and readiness endpoint returned HTTP 404.
 Hosted availability, backups, rollout controls and dispatcher scheduling remain
 operational follow-up items. Historical checkpoints below retain their dates.
+
+## Month 5 acceptance — 4 December 2026
+
+All six CI workflows passed on merge commit `9acca51` after
+[PR #54](https://github.com/ozdemirr1/opsdesk/pull/54).
+The 4 December acceptance rebuilt source `46a785d`, started a fresh Compose
+environment, created a Ticket and observed its durable worker result. The same
+result survived restart. A failed migration prevented API and worker startup.
+See the [Month 5 report](https://github.com/ozdemirr1/ai-backend-bootcamp/blob/main/monthly-reports/month-05.md).
+
+## Historical hosted preview — 2 November 2026
+
+Verified on **2 November 2026** at runtime source `8a633d0`:
+registration/login, workspace creation/selection, real Ticket creation/list/detail,
+persisted comments, staff priority changes and logout/relogin work against FastAPI
+and hosted PostgreSQL. Search/filter and reload were also checked on 29 October;
+see the dated evidence rather than treating all checks as one fresh run.
+At that checkpoint, FastAPI served the React build and API from the same origin
+on Railway.
+
+![Live Ticket detail with persisted comment and priority, 2 November 2026](images/ticket-detail-2026-11-02.png)
+
+Actual browser capture of runtime `8a633d0`, using a synthetic account and a
+UI-created Ticket after signing out and back in. This is an early learning
+preview, not a production-readiness claim. Fixture Tickets are outside product
+navigation.
+
+## Historical verification — November release
+
+Separate test groups and environments; these are not a combined test total:
+
+| Check | Result | Evidence date |
+| --- | --- | --- |
+| Frontend | 356 tests / 17 files; build/lint passed | 1 November release CI |
+| Backend non-integration | 740 passed; Ruff passed | 1 November release CI |
+| PostgreSQL data integration | 281 passed on guarded `opsdesk_product_test` | 2 November |
+| Guarded schema/migration suite | 5 passed; Alembic check found no drift | 2 November |
+| Recovery rehearsal | Synthetic rows and sequence values matched after dump/restore; prior runtime read succeeded | 2 November |
+
+At that release checkpoint, source/test/hosted schema was `84c2f9a17d60`.
+Source and isolated test head advanced to `b82026d00102` on 4 December
+and `c92026d00103` on 18 December. Hosted comment privileges were
+repaired with narrow grants and rechecked; readiness alone did not detect their
+absence. The last verified development schema remains `31be9023cfb2`.
+Read the [recovery record and boundaries](release-recovery.md) and
+[Month 04 review](https://github.com/ozdemirr1/ai-backend-bootcamp/blob/main/monthly-reports/month-04.md).
+
+The scoped UI and integration are delivered. Broader demo exposure remains gated
+on abuse controls, provider audit review and hosted backup evidence. The 2 November
+npm audit reported 16 development-tool findings (14 moderate, 2 high);
+`npm audit --omit=dev` reported zero. This does not clear build-tool risk or
+certify the Python dependencies. No automatic dependency upgrades were applied.
 
 ## Historical checkpoint — planned 28 November bounded dispatch
 

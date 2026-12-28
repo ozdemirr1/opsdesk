@@ -1,17 +1,10 @@
 # Relational ERD
 
-Design baseline: Week 09 Wednesday, 9 September 2026.
-
-This diagram shows physical table identities and relationship columns. The
-[relational model](relational-model.md) supplies the remaining fields, composite
-key groups, deletion behavior, and limits of database enforcement.
-Implementation checkpoint, 28 October: Users, Organizations,
-OrganizationMemberships, Tickets and Comments are implemented through source head
-`84c2f9a17d60`, verified on the guarded test database and applied to the hosted
-deployment (release verified 29 October). The last verified development schema
-remains `31be9023cfb2`. Comment service/API and Attachment
-storage remain planned.
-See [project status](project-status.md) for implementation evidence.
+The diagram shows the eight application tables through Alembic revision
+`c92026d00103`. It covers keys and relationships in source. See the
+[relational model](relational-model.md) for column rules and
+[project status](project-status.md) for dated environment checks.
+Attachment metadata remains a [design proposal](relational-model.md#attachments).
 
 ```mermaid
 erDiagram
@@ -23,8 +16,10 @@ erDiagram
     ORGANIZATION_MEMBERSHIPS |o..o{ TICKETS : "is assigned to (assignee)"
     TICKETS ||..o{ COMMENTS : has
     ORGANIZATION_MEMBERSHIPS ||..o{ COMMENTS : authors
-    TICKETS ||..o{ ATTACHMENTS : has
-    ORGANIZATION_MEMBERSHIPS ||..o{ ATTACHMENTS : uploads
+    TICKETS ||..o{ NOTIFICATION_EVENTS : emits
+    NOTIFICATION_EVENTS ||--o| NOTIFICATION_RESULTS : records
+    TICKETS ||..o{ TICKET_SUGGESTIONS : receives
+    ORGANIZATION_MEMBERSHIPS |o..o{ TICKET_SUGGESTIONS : reviews
 
     USERS {
         bigint user_id PK
@@ -50,24 +45,41 @@ erDiagram
         bigint ticket_id FK
         bigint author_membership_id FK
     }
-    ATTACHMENTS {
-        bigint attachment_id PK
+    NOTIFICATION_EVENTS {
+        uuid event_id PK
         bigint organization_id FK
         bigint ticket_id FK
-        bigint uploader_membership_id FK
+    }
+    NOTIFICATION_RESULTS {
+        uuid event_id PK, FK
+    }
+    TICKET_SUGGESTIONS {
+        bigint suggestion_id PK
+        bigint organization_id FK
+        bigint ticket_id FK
+        uuid job_id UK
+        text review_status
+        bigint reviewer_membership_id FK "Nullable"
     }
 ```
 
 ## Reading the Diagram
 
-- Every table has its own surrogate primary key; relationship lines are dashed.
+- The solid line marks the shared primary key of a notification result and
+  its event. Other relationships use independent row identities.
 - Each membership has exactly one User and one Organization. The diagram shows
   the general FK cardinality of zero or more memberships per Organization; the
   stronger rule requiring an active Organization to have one active owner is
   conditional and is documented separately.
 - Each Ticket has exactly one Organization, requester, and creator, and zero or
   one current assignee. A membership may participate in many Tickets in each role.
-- Every Comment and Attachment has exactly one Ticket and one attributed membership.
+- Each comment has a ticket and an author membership.
+- Each suggestion belongs to one ticket. A pending row has no reviewer or
+  review time. Accepted and rejected rows require both. The schema supports
+  these states while the current service stops at pending storage.
+- The unique job UUID limits stored rows to one per job. It is supplied by
+  the caller. There is no job table or foreign key to a notification event.
+  See the [suggestion contract](ticket-suggestions.md#postgresql-storage).
 - Repeated FK markers do not define composite groups. All participant relationships
   include the same organization_id as the record's parent context.
 
@@ -104,3 +116,12 @@ Revision `b82026d00102` (planned 28 November) adds dispatch lifecycle metadata t
 notification_events without changing its relationship to Tickets or results.
 Claim tokens/leases fence stale updates, while attempts/replay counts support
 bounded recovery. See the dispatcher section in [background jobs](background-jobs.md).
+
+
+## Historical design baseline — 28 October 2026
+
+The 9 September design included attachment metadata. By 28 October, revision
+`84c2f9a17d60` included comment storage on the guarded test database.
+The 29 October hosted release verified that schema. At the October checkpoint,
+the comment service and form were pending. See the
+[November release evidence](project-status.md#historical-verification--november-release).

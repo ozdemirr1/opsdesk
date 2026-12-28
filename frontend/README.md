@@ -3,7 +3,15 @@
 React + TypeScript interface for the OpsDesk support-ticket product, developed
 inside the product monorepo. Vite provides the development server and build tooling.
 
-## Current checkpoint — 2 November 2026
+## Current scope — Week 22
+
+The dashboard supports workspace selection, ticket search and filtering,
+comments and manual priority changes. The [AI suggestion workflow](../docs/ticket-suggestions.md)
+currently runs in the backend. Staff review controls remain planned.
+See [local setup](../docs/compose.md#run-and-inspect) and the
+[dated availability record](../docs/project-status.md).
+
+## Historical checkpoint — 2 November 2026
 
 The creation dialog, comments, priority control, responsive shell and recovery
 states are published through [PR #49](https://github.com/ozdemirr1/opsdesk/pull/49)
