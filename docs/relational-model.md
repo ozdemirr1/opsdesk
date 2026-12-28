@@ -1,32 +1,25 @@
 # Relational Model
 
-> Implementation checkpoint: [project status — 28 October](project-status.md).
-> Design inventories and historical handoff notes below are not a claim that all
-> listed workflows are implemented.
+[Week 22 implementation status](project-status.md) · [Source ERD](erd.md)
 
-Relational baseline: Week 09 Wednesday, 9 September 2026.
-Policy alignment: Friday, 11 September 2026.
-
-This document translates the [domain model](domain-model.md) into a PostgreSQL schema
-baseline. The [ERD](erd.md) illustrates the relationships. Users, Organizations,
-OrganizationMemberships, Tickets and Comment storage are implemented and tested.
-Comment revision `84c2f9a17d60` is verified on the test database; its service/API and
-form remain pending. Attachment metadata remains a design artifact.
-The [access-control matrix](access-control.md) and [Ticket lifecycle](ticket-lifecycle.md)
-supply reviewed operation rules. The [API baseline](api-contract.md) limits the
-Month 03 executable scope; the Attachment schema remains a design artifact with
-migration deferred until its first scheduled feature. Remaining implementation work
-is listed at the end.
+The original September design includes proposed attachment metadata.
+The source schema through `c92026d00103` implements users, organizations,
+memberships, tickets, comments, notification events, notification results
+and ticket suggestions. The comment API and dashboard support reading
+and posting comments. See the [access rules](access-control.md),
+[ticket lifecycle](ticket-lifecycle.md) and [API baseline](api-contract.md).
 
 ## Conventions
 
-- Each table uses a bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY. IDENTITY
+- The original business tables and ticket suggestions use a bigint identity key.
+  Notification events and their results share a UUID key. IDENTITY
   generates values; the primary key enforces unique identity. Identity generation
   does not make arbitrary SQL changes impossible. Normal application operations
   never accept or change technical identities.
 - Textual fields use text. Ticket title/description and Organization name limits
   are reviewed; other field limits remain explicit validation work.
-- All columns below are NOT NULL except tickets.assignee_membership_id.
+- In the original September tables only the assignee can be null. Later
+  migrations allow optional dispatch, provider usage and review metadata.
 - Memberships are retained on departure and reactivated on return, rather than
   replaced. Stable references do not constitute complete historical role/assignment logs.
 - Every FK in this baseline uses ON DELETE RESTRICT, with default NO ACTION on
@@ -220,10 +213,20 @@ the future upload workflow. Submission must eventually derive the attributed mem
 from authenticated identity and require active User/membership/Organization plus
 Ticket visibility and explicit attachment permission.
 
+## Ticket suggestions
+
+The [suggestion migration](../migrations/versions/c92026d00103_create_ticket_suggestions.py)
+adds a unique job UUID, original and suggested priorities, structured output,
+model and prompt identifiers, usage, timing and review metadata. The chronology
+index starts with organization and ticket, followed by creation time and
+suggestion ID. [Review constraints](ticket-suggestions.md#postgresql-storage)
+require a reviewer and timestamp together for completed decisions.
+The service checks access and freshness before committing a pending row.
+
 ## Foreign Key Inventory
 
-Every row uses ON DELETE RESTRICT. No child FK columns below are nullable except
-assignee_membership_id; that FK intentionally uses MATCH SIMPLE as described above.
+All implemented foreign keys use ON DELETE RESTRICT. The assignee and reviewer
+membership IDs are nullable. The attachment rows describe the proposed design.
 
 | Source table | Source columns | Target table | Target columns |
 | --- | --- | --- | --- |
@@ -235,6 +238,10 @@ assignee_membership_id; that FK intentionally uses MATCH SIMPLE as described abo
 | tickets | (organization_id, assignee_membership_id) | organization_memberships | (organization_id, membership_id) |
 | comments | (organization_id, ticket_id) | tickets | (organization_id, ticket_id) |
 | comments | (organization_id, author_membership_id) | organization_memberships | (organization_id, membership_id) |
+| notification_events | (organization_id, ticket_id) | tickets | (organization_id, ticket_id) |
+| notification_results | (event_id) | notification_events | (event_id) |
+| ticket_suggestions | (organization_id, ticket_id) | tickets | (organization_id, ticket_id) |
+| ticket_suggestions | (organization_id, reviewer_membership_id) | organization_memberships | (organization_id, membership_id) |
 | attachments | (organization_id, ticket_id) | tickets | (organization_id, ticket_id) |
 | attachments | (organization_id, uploader_membership_id) | organization_memberships | (organization_id, membership_id) |
 
@@ -290,6 +297,9 @@ accepted request contract. Exact lengths for other fields are still open and mus
 be resolved before the relevant schema and API validation are implemented.
 
 ## Remaining Design Work
+
+Historical September and October checklist. See [project status](project-status.md)
+for subsequent implementation, including comments and priority updates.
 
 - Initial identity canonical-storage constraints are implemented in revision
   `6a3066cd5538`; Ticket storage constraints are implemented in revision
