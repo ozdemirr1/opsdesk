@@ -129,7 +129,9 @@ The [suggestion table](docs/ticket-suggestions.md#postgresql-storage) enforces
 organization-scoped ticket and reviewer references, one suggestion per job
 and consistent review metadata. The [suggestion service](docs/ticket-suggestions.md#saving-and-reading-a-suggestion)
 rechecks staff access and ticket freshness before saving a pending suggestion.
-It leaves the ticket's priority unchanged. See the [guarded PostgreSQL checks](docs/development.md).
+It leaves the ticket's priority unchanged. The [integration demo](docs/ticket-suggestions.md#reproduce-the-suggestion-workflow)
+uses a simulated HTTP provider and the guarded PostgreSQL test database to
+verify successful writes, denial before model access, refusal and rollback.
 
 ## Month 5 acceptance — 4 December 2026
 

@@ -40,10 +40,23 @@ the prompt and token budget before another attempt.
 
 ## Review policy
 
-OpsDesk owns review status. Every new
-suggestion starts as `pending`, including when `needs_human_review` is false.
-An authorized reviewer can accept or reject it. Only acceptance can apply
-the proposed priority to the ticket.
+Every validated suggestion starts as `pending`, including when
+`needs_human_review` is false. The flag describes uncertainty in the
+classification. The synchronous workflow ends after storing the suggestion.
+The original ticket keeps its priority.
+
+The planned staff workflow has two terminal decisions. Both require an
+authorized reviewer and a pending suggestion for the same organization and
+ticket. Recheck permissions and ticket state under lock before deciding.
+
+| Transition | Effect on the ticket | Review record |
+| --- | --- | --- |
+| `pending → accepted` | Apply the proposed priority only if the suggestion is still current. | Save the reviewer membership and time in the same transaction as the priority change. |
+| `pending → rejected` | Keep the current priority. | Save the reviewer membership and time. |
+
+A second reviewer must see the existing decision after the first commit.
+A provider refusal produces no suggestion to review. Background analysis
+and staff decision endpoints remain future work.
 
 ## PostgreSQL storage
 
@@ -87,8 +100,9 @@ and a ticket transaction bound to the same dedicated synchronous Session.
    releasing the transaction and locks. Keep this snapshot inside the backend.
 2. Run the provider outside the transaction. Only send the required ticket
    text. Skip persistence on refusal, incomplete output or validation failure.
-   The current provider returns the five validated fields. The caller supplies
-   model, prompt version, elapsed milliseconds and any known usage separately.
+   The workflow validates the five suggestion fields, measures elapsed time
+   and reads the returned model and available usage from the SDK response.
+   The backend supplies the prompt version.
 3. Call `save_pending` with the original snapshot and validated suggestion.
    The service revalidates the result and checks authorization again under lock.
    A changed ticket, including a changed update timestamp, raises
@@ -108,6 +122,34 @@ The [service tests](../tests/test_ticket_suggestion_service.py) exercise
 permission changes and validation. The [PostgreSQL tests](../tests/integration/test_ticket_suggestion_service.py)
 cover scoped access, intervening updates, duplicate jobs and a failure between
 flush and commit. Run the guarded data suite described above.
+
+## Reproduce the suggestion workflow
+
+The [synchronous workflow](../src/opsdesk/tickets/suggestion_workflow.py)
+connects preparation, provider validation and storage. The
+[ten integration cases](../tests/integration/test_ticket_suggestion_workflow.py)
+use the real SDK with an in-memory HTTP transport. The transport checks that
+the writer has released its transaction and receives only the ticket title
+and description as case input. No live provider credentials are required.
+
+Use the [test settings](development.md#database-configuration-and-test-execution)
+for the dedicated, disposable local `opsdesk_product_test` database. The test
+fixture clears product tables before and after each case. Run the suite alone.
+
+```sh
+env -u OPENAI_API_KEY -u OPENAI_MODEL PYTEST_ADDOPTS="-vv -s -k test_suggestion_workflow" .venv/bin/python scripts/ci/run_postgresql.py data
+```
+
+- A, B and J commit one pending suggestion each. A separate session checks
+  the initial priority, model and usage, review fields and scoped staff read.
+- C rejects an invalid priority and H handles refusal before an insert.
+- D through G deny the request before any provider call.
+- I observes the flushed row inside the writer transaction, then raises an
+  application error before commit. A new session finds zero rows after rollback.
+
+Each case starts independently and compares all ticket fields after the run.
+The printed IDs come from the database. The data suite also runs Alembic
+schema comparison. The demo does not start a worker or accept a suggestion.
 
 ## Comparing prompts on development cases
 
