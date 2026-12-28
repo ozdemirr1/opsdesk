@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from opsdesk.db.config import IntegrationDatabaseSettings
 from opsdesk.db.connection import create_integration_engine
 
-HEAD_REVISION = "b82026d00102"
+HEAD_REVISION = "c92026d00103"
 PRODUCT_TABLES = {
     "users",
     "organizations",
@@ -19,6 +19,7 @@ PRODUCT_TABLES = {
     "tickets",
     "comments",
     "notification_events",
+    "ticket_suggestions",
     "notification_results",
 }
 

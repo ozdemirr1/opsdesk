@@ -17,3 +17,6 @@ htmlcov/
 
 # Local operating-system files.
 .DS_Store
+
+# Local synthetic comparison reports and review samples
+/.eval-results/

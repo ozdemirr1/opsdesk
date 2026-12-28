@@ -94,6 +94,45 @@ validate the fields, unique case IDs and source quotations. Pass a JSON path
 to check another version. Review candidate summaries by hand for changes in
 scope, attribution, outcome and cause.
 
+The [v2 evaluation dataset](evals/ticket_summaries/v2.json) preserves the
+eight original examples. It contains 24 development cases and six held-out
+cases across six scenario groups. Validate the file and inspect the comparison
+IDs offline with the following commands.
+
+```sh
+.venv/bin/python scripts/check_summary_cases.py evals/ticket_summaries/v2.json
+.venv/bin/python scripts/check_summary_cases.py --v2-development-ids
+```
+
+Use `load_v2_development_cases()` for prompt comparisons. It verifies both
+sets of IDs before returning the 24 development cases. Send only the ticket
+text as case input. Keep expected labels and evidence for scoring. Reserve
+the six held-out cases for a separate final evaluation.
+Preview the [prompt comparison](docs/ticket-suggestions.md#comparing-prompts-on-development-cases)
+offline with `.venv/bin/python scripts/evaluate_suggestions.py`.
+
+## Structured ticket suggestions
+
+The [v1 contract](docs/ticket-suggestions.md) defines five required fields,
+four categories and the review policy. The suggestion provider uses the
+Responses API with `TicketSuggestion` as its Pydantic output schema.
+The adapter checks completion and refusal before validating JSON. The
+[response handling guide](docs/ticket-suggestions.md#response-handling)
+lists the four error types and the manual review path. Run the validation
+and SDK request tests with an in-memory HTTP transport:
+
+```sh
+env -u OPENAI_API_KEY -u OPENAI_MODEL uv run --locked pytest -q tests/test_ticket_suggestion.py tests/test_openai_suggestion_provider.py
+```
+
+The [suggestion table](docs/ticket-suggestions.md#postgresql-storage) enforces
+organization-scoped ticket and reviewer references, one suggestion per job
+and consistent review metadata. The [suggestion service](docs/ticket-suggestions.md#saving-and-reading-a-suggestion)
+rechecks staff access and ticket freshness before saving a pending suggestion.
+It leaves the ticket's priority unchanged. The [integration demo](docs/ticket-suggestions.md#reproduce-the-suggestion-workflow)
+uses a simulated HTTP provider and the guarded PostgreSQL test database to
+verify successful writes, denial before model access, refusal and rollback.
+
 ## Month 5 acceptance — 4 December 2026
 
 All six CI workflows passed on merge commit `9acca51` after
@@ -116,8 +155,8 @@ Separate test groups and environments; these are not a combined test total:
 | Recovery rehearsal | Synthetic rows and sequence values matched after dump/restore; prior runtime read succeeded | 2 November |
 
 At that release checkpoint, source/test/hosted schema was `84c2f9a17d60`.
-Current source and isolated test head is `b82026d00102` (4 December); this does
-not claim a hosted migration. Hosted comment privileges were
+Source and isolated test head advanced to `b82026d00102` on 4 December
+and `c92026d00103` on 18 December. Hosted comment privileges were
 repaired with narrow grants and rechecked; readiness alone did not detect their
 absence. The last verified development schema remains `31be9023cfb2`.
 Read the [recovery record and boundaries](docs/release-recovery.md),

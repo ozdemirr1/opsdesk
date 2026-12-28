@@ -4,6 +4,7 @@ from opsdesk.db.models.notification import NotificationEventRow, NotificationRes
 from opsdesk.db.models.organization import OrganizationRow
 from opsdesk.db.models.organization_membership import OrganizationMembershipRow
 from opsdesk.db.models.ticket import TicketRow
+from opsdesk.db.models.ticket_suggestion import TicketSuggestionRow
 from opsdesk.db.models.user import UserRow
 
 __all__ = [
@@ -14,5 +15,6 @@ __all__ = [
     "OrganizationRow",
     "OrganizationMembershipRow",
     "TicketRow",
+    "TicketSuggestionRow",
     "UserRow",
 ]

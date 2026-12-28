@@ -10,7 +10,7 @@ from opsdesk.db.config import IntegrationDatabaseSettings
 from opsdesk.db.connection import create_integration_engine
 
 IDENTITY_REVISION = "6a3066cd5538"
-HEAD_REVISION = "b82026d00102"
+HEAD_REVISION = "c92026d00103"
 
 pytestmark = [
     pytest.mark.integration,
@@ -56,10 +56,15 @@ def assert_head_schema(engine) -> None:
 
         assert revision == HEAD_REVISION
         assert "tickets" in tables
+        assert "ticket_suggestions" in tables
 
 
 def clean_product_rows(engine) -> None:
     with engine.begin() as connection:
+        assert (
+            connection.scalar(text("SELECT count(*) FROM public.ticket_suggestions"))
+            == 0
+        )
         connection.execute(text("DELETE FROM public.comments"))
         connection.execute(text("DELETE FROM public.tickets"))
         connection.execute(text("DELETE FROM public.organization_memberships"))
@@ -81,6 +86,7 @@ def test_ticket_migration_cycle_preserves_identity_records(
     )
 
     body_error = None
+    entered = False
 
     try:
         with engine.connect() as connection:
@@ -100,6 +106,7 @@ def test_ticket_migration_cycle_preserves_identity_records(
             )
 
         assert_head_schema(engine)
+        entered = True
         clean_product_rows(engine)
 
         with engine.begin() as connection:
@@ -177,9 +184,10 @@ def test_ticket_migration_cycle_preserves_identity_records(
 
     finally:
         try:
-            command.upgrade(config, HEAD_REVISION)
-            assert_head_schema(engine)
-            clean_product_rows(engine)
+            if entered:
+                command.upgrade(config, HEAD_REVISION)
+                assert_head_schema(engine)
+                clean_product_rows(engine)
         except Exception as restore_error:
             request.session.shouldstop = (
                 "Ticket migration restoration failed; stopping test execution."
