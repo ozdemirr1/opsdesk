@@ -1,6 +1,18 @@
-# Project status — 28 December 2026
+# Project status — 29 December 2026
 
-## Current checkpoint — Week 22
+## Current checkpoint — Week 23
+
+The [analysis job and outbox schema](ticket-suggestions.md#analysis-job-storage)
+reached `d12026d00104` on the guarded local test database. The storage tests
+verify request uniqueness, membership identity, transaction visibility and
+rollback on an invalid outbox insert. The [analysis API](ticket-suggestions.md#analysis-request-api)
+accepts requests and reads job status. PostgreSQL tests show one job and one
+outbox record after concurrent duplicate requests. When two users competed
+for the final organization slot, one received 202 and the other received 429.
+Analysis dispatch, worker processing and staff decisions remain planned.
+Development and hosted schema status are unchanged.
+
+## Historical checkpoint — Week 22 · 28 December 2026
 
 [PR #59](https://github.com/ozdemirr1/opsdesk/pull/59) merged at
 [`d38ebc7`](https://github.com/ozdemirr1/opsdesk/commit/d38ebc720833e1e8d291d120513e2b6d22bbfa63).

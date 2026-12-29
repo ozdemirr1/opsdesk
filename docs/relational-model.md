@@ -1,11 +1,11 @@
 # Relational Model
 
-[Week 22 implementation status](project-status.md) · [Source ERD](erd.md)
+[Week 23 implementation status](project-status.md) · [Source ERD](erd.md)
 
 The original September design includes proposed attachment metadata.
-The source schema through `c92026d00103` implements users, organizations,
-memberships, tickets, comments, notification events, notification results
-and ticket suggestions. The comment API and dashboard support reading
+The source schema through `d12026d00104` implements users, organizations,
+memberships, tickets, comments, notification events, notification results,
+ticket suggestions, analysis jobs and their outbox. The comment API and dashboard support reading
 and posting comments. See the [access rules](access-control.md),
 [ticket lifecycle](ticket-lifecycle.md) and [API baseline](api-contract.md).
 
@@ -78,11 +78,12 @@ transaction; a default of true does not provide that guarantee.
 CHECK (role IN ('owner', 'admin', 'agent', 'customer'))
 UNIQUE (user_id, organization_id)
 UNIQUE (organization_id, membership_id)
+UNIQUE (organization_id, membership_id, user_id)
 ```
 
 These are constraint fragments, not a complete CREATE TABLE statement. The first
-UNIQUE is the business rule and includes inactive records. The second provides an
-explicit composite FK target, even though membership_id is independently unique.
+UNIQUE is the business rule and includes inactive records. The other two support
+composite foreign keys. Analysis requests also verify the user on the membership.
 The application assigns roles through authorized workflows, not unrestricted client input.
 
 ### Owner Enforcement
@@ -223,6 +224,13 @@ suggestion ID. [Review constraints](ticket-suggestions.md#postgresql-storage)
 require a reviewer and timestamp together for completed decisions.
 The service checks access and freshness before committing a pending row.
 
+## Analysis jobs and outbox
+
+Both tables have UUID primary keys. The scoped request key permits fresh
+analysis of the same ticket. Organization and user indexes on creation time
+support quota queries. See [analysis job storage](ticket-suggestions.md#analysis-job-storage)
+for the state checks and the transaction boundary.
+
 ## Foreign Key Inventory
 
 All implemented foreign keys use ON DELETE RESTRICT. The assignee and reviewer
@@ -240,6 +248,9 @@ membership IDs are nullable. The attachment rows describe the proposed design.
 | comments | (organization_id, author_membership_id) | organization_memberships | (organization_id, membership_id) |
 | notification_events | (organization_id, ticket_id) | tickets | (organization_id, ticket_id) |
 | notification_results | (event_id) | notification_events | (event_id) |
+| analysis_jobs | (organization_id, ticket_id) | tickets | (organization_id, ticket_id) |
+| analysis_jobs | (organization_id, requested_by_membership_id, user_id) | organization_memberships | (organization_id, membership_id, user_id) |
+| analysis_outbox | (organization_id, job_id) | analysis_jobs | (organization_id, job_id) |
 | ticket_suggestions | (organization_id, ticket_id) | tickets | (organization_id, ticket_id) |
 | ticket_suggestions | (organization_id, reviewer_membership_id) | organization_memberships | (organization_id, membership_id) |
 | attachments | (organization_id, ticket_id) | tickets | (organization_id, ticket_id) |

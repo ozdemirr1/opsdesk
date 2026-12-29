@@ -23,7 +23,10 @@ review while leaving the ticket unchanged.
 - **Workspace isolation.** FastAPI checks organization membership, role and
   ticket visibility for each protected ticket operation.
 - **AI suggestions.** A Python service validates structured OpenAI responses and
-  stores pending suggestions in PostgreSQL. The dashboard does not yet expose this workflow.
+  stores pending suggestions in PostgreSQL. Staff can [request analysis and
+  read job status](docs/ticket-suggestions.md#analysis-request-api) via HTTP.
+  Jobs remain queued until the analysis dispatcher and worker are connected.
+  Dashboard controls and review actions are planned.
 - **Reliable notifications.** Ticket creation and its notification event commit
   together. A Celery worker records one simulation result per event, even on redelivery.
 

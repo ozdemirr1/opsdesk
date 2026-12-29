@@ -55,7 +55,7 @@ ticket. Recheck permissions and ticket state under lock before deciding.
 | `pending → rejected` | Keep the current priority. | Save the reviewer membership and time. |
 
 A second reviewer must see the existing decision after the first commit.
-A provider refusal produces no suggestion to review. Background analysis
+A provider refusal produces no suggestion to review. Analysis worker processing
 and staff decision endpoints remain future work.
 
 ## PostgreSQL storage
@@ -86,6 +86,77 @@ review combinations, repeated jobs, text limits and usage constraints.
 ```sh
 .venv/bin/python scripts/ci/run_postgresql.py schema
 .venv/bin/python scripts/ci/run_postgresql.py data
+```
+
+## Analysis request API
+
+An active agent, admin or owner can request analysis of a visible ticket
+in an active organization. Both endpoints require bearer authentication,
+accept no body or query parameters and return `Cache-Control: no-store`
+on success. The [HTTP tests](../tests/integration/test_analysis_api.py)
+run against PostgreSQL without a broker or model call.
+
+Send `POST /organizations/{organization_id}/tickets/{ticket_id}/analysis-jobs`
+with one `Idempotency-Key` header containing 1–128 visible ASCII characters.
+Generate a fresh key per user intent and reuse it after a lost response.
+The server assigns a separate diagnostic `X-Request-ID` per HTTP attempt.
+Missing, duplicate or malformed keys produce 422.
+
+The [service](../src/opsdesk/tickets/analysis.py) locks the organization before
+checking access and looking up the key. A matching retry returns the current
+job even after ticket closure or quota exhaustion. Reusing that key on another
+accessible ticket returns 409. New jobs require an open or in-progress ticket.
+The [repository](../src/opsdesk/db/repositories/analysis.py) counts new jobs
+over the last hour using PostgreSQL time. All job states count. Limits apply
+per user within the organization (`OPSDESK_ANALYSIS_USER_HOURLY_LIMIT`, default 5)
+and across the organization (`OPSDESK_ANALYSIS_ORG_HOURLY_LIMIT`, default 20).
+Exhaustion returns 429. A database lock timeout returns 503.
+
+A new request commits the job and outbox row before returning 202.
+The receipt includes `job_id`, `organization_id`, `ticket_id`, `created_at`
+and `status`. A replay returns 202 for queued or running jobs and 200 for
+completed or failed jobs. The `Location` header points to
+`GET /organizations/{organization_id}/tickets/{ticket_id}/analysis-jobs/{job_id}`.
+That route checks current staff visibility and returns 404 for inaccessible
+or mismatched jobs. A successful read returns 200 even for a failed job.
+It adds start and finish times, a safe error on failure and the current
+review state when a completed job has a matching suggestion.
+
+The analysis dispatcher and worker remain pending. Newly accepted jobs stay
+queued. Tests seed later states directly. Staff review is planned as
+`POST /organizations/{organization_id}/tickets/{ticket_id}/suggestions/{suggestion_id}/decision`
+with only an accepted or rejected decision.
+
+## Analysis job storage
+
+[Revision d12026d00104](../migrations/versions/d12026d00104_create_analysis_jobs_and_outbox.py)
+adds [analysis jobs and their outbox](../src/opsdesk/db/models/analysis.py).
+The current synchronous suggestion service still supplies an independent job UUID.
+Existing suggestion rows have no foreign key to the new jobs table.
+
+- Each organization and user pair can use an idempotency key once. Keys contain
+  1–128 printable characters without whitespace. A second ticket using the same
+  key in that scope also violates the unique constraint. The request handler
+  checks current access before distinguishing a retry from a conflict.
+- The requesting membership must match both the user and the organization.
+  The ticket must belong to the same organization. Active membership, role
+  and visibility remain application checks.
+- A job starts in `queued`. A completed job requires start and finish times.
+  Failure requires a finish time and an allowed code. Dispatch can fail before
+  execution starts. Applications can map codes to safe messages.
+- A job can have at most one outbox row. The caller must insert both rows in
+  one transaction. A fresh session can then read `queued` and `pending`
+  together. The outbox tracks claims, leases, publication and up to three
+  dispatch attempts. Publication alone gives no evidence of worker completion.
+
+The [storage tests](../tests/integration/test_analysis_jobs.py) exercise direct
+writes, independent reads and rollback. To run only these tests, use the
+[guarded local test configuration](development.md#database-configuration-and-test-execution)
+on the empty, disposable `opsdesk_product_test` database. Run the suite alone.
+It clears product test rows.
+
+```sh
+PYTEST_ADDOPTS="-v -k 'test_analysis_jobs or test_analysis_api'" .venv/bin/python scripts/ci/run_postgresql.py data
 ```
 
 ## Saving and reading a suggestion

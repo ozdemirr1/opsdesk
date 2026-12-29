@@ -45,7 +45,7 @@ class PriorityInputError(Exception):
 PRIORITY_ROLES = ("agent", "admin", "owner")
 
 
-def require_priority_ticket(context: TicketPriorityContext | None) -> Ticket:
+def require_staff_ticket(context: TicketPriorityContext | None) -> Ticket:
     if context is None:
         raise TicketOrganizationAccessDeniedError
     access = context.access
@@ -64,8 +64,17 @@ def require_priority_ticket(context: TicketPriorityContext | None) -> Ticket:
         raise TicketNotFoundError
     if member.role not in PRIORITY_ROLES:
         raise PriorityPermissionError
+    return ticket
+
+
+def require_priority_state(ticket: Ticket) -> None:
     if ticket.status not in ("open", "in_progress"):
         raise PriorityStateError
+
+
+def require_priority_ticket(context: TicketPriorityContext | None) -> Ticket:
+    ticket = require_staff_ticket(context)
+    require_priority_state(ticket)
     return ticket
 
 

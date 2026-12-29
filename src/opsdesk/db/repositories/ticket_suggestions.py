@@ -14,7 +14,7 @@ from opsdesk.tickets.suggestion import TicketSuggestion
 from opsdesk.tickets.suggestion_service import PersistedTicketSuggestion
 
 
-def _value(row: TicketSuggestionRow) -> PersistedTicketSuggestion:
+def suggestion_value(row: TicketSuggestionRow) -> PersistedTicketSuggestion:
     return PersistedTicketSuggestion(
         **{c.name: getattr(row, c.name) for c in TicketSuggestionRow.__table__.c}
     )
@@ -66,7 +66,7 @@ class SqlAlchemyTicketSuggestionRepository:
         try:
             self._session.add(row)
             self._session.flush()
-            return _value(row)
+            return suggestion_value(row)
         except DBAPIError as error:
             _raise_database_error(error)
 
@@ -95,6 +95,6 @@ class SqlAlchemyTicketSuggestionRepository:
         )
         try:
             row = self._session.scalar(statement)
-            return None if row is None else _value(row)
+            return None if row is None else suggestion_value(row)
         except DBAPIError as error:
             _raise_database_error(error)

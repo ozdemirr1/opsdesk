@@ -10,7 +10,7 @@ from opsdesk.db.config import IntegrationDatabaseSettings
 from opsdesk.db.connection import create_integration_engine
 
 IDENTITY_REVISION = "6a3066cd5538"
-HEAD_REVISION = "c92026d00103"
+HEAD_REVISION = "d12026d00104"
 
 pytestmark = [
     pytest.mark.integration,
@@ -56,7 +56,7 @@ def assert_head_schema(engine) -> None:
 
         assert revision == HEAD_REVISION
         assert "tickets" in tables
-        assert "ticket_suggestions" in tables
+        assert {"ticket_suggestions", "analysis_jobs", "analysis_outbox"} <= tables
 
 
 def clean_product_rows(engine) -> None:
@@ -65,6 +65,7 @@ def clean_product_rows(engine) -> None:
             connection.scalar(text("SELECT count(*) FROM public.ticket_suggestions"))
             == 0
         )
+        assert connection.scalar(text("SELECT count(*) FROM public.analysis_jobs")) == 0
         connection.execute(text("DELETE FROM public.comments"))
         connection.execute(text("DELETE FROM public.tickets"))
         connection.execute(text("DELETE FROM public.organization_memberships"))

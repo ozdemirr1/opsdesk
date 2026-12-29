@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
+from pydantic import PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,3 +15,5 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     docs_enabled: bool = True
     frontend_dist_dir: Path | None = None
+    analysis_user_hourly_limit: PositiveInt = 5
+    analysis_org_hourly_limit: PositiveInt = 20

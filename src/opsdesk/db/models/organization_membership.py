@@ -63,6 +63,12 @@ class OrganizationMembershipRow(Base):
             "membership_id",
             name="uq_memberships_org_membership",
         ),
+        UniqueConstraint(
+            "organization_id",
+            "membership_id",
+            "user_id",
+            name="uq_memberships_org_membership_user",
+        ),
         Index(
             "uq_memberships_active_owner_per_org",
             "organization_id",

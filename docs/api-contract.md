@@ -162,6 +162,18 @@ remain design scope.
 | Assign or reassign | `PUT /organizations/{organization_id}/tickets/{ticket_id}/assignment` | Non-null assignee_membership_id | Assignment matrix; open/in_progress; currently eligible target | 200 TicketResponse |
 | Remove assignment | `DELETE /organizations/{organization_id}/tickets/{ticket_id}/assignment` | None | Assignment matrix; only open | 200 TicketResponse with null assignee |
 
+### Ticket analysis
+
+The [analysis request contract](ticket-suggestions.md#analysis-request-api) defines
+the required idempotency header, quotas, replay behavior and staff access.
+
+| Operation | Path under `/organizations/{organization_id}/tickets/{ticket_id}` | Success |
+| --- | --- | --- |
+| Request analysis | `POST /analysis-jobs` | 202 for queued or running, 200 for a terminal replay |
+| Read status | `GET /analysis-jobs/{job_id}` | 200 with job status and scoped suggestion or safe failure |
+
+### Ticket creation
+
 The [Ticket creation validation contract](ticket-creation-validation.md) defines
 strict field types, title length 1..255, description length 1..10000, Python-style
 edge trimming, code-point length measurement, forbidden text characters, and examples.
@@ -364,9 +376,8 @@ authorize a customer to PUT resolved, even when that value is already stored.
 
 HTTP idempotency concerns the intended effect of repeated requests, not identical
 responses. It does not mandate returning 200 after the caller loses permission.
-Repeated Comment, Organization and Ticket creation requests create distinct resources;
-this release has no idempotency-key protocol. The table is endpoint-specific rather
-than a universal shortcut.
+Repeated Comment, Organization and Ticket creation requests create distinct resources.
+Only [ticket analysis requests](#ticket-analysis) use the idempotency key protocol.
 
 ## Comments and Memberships
 
