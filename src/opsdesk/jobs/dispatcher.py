@@ -14,6 +14,7 @@ from opsdesk.jobs.notifications import parse_event_id
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     action = parser.add_mutually_exclusive_group()
+    action.add_argument("--analysis", action="store_true")
     action.add_argument("--list-failed", action="store_true")
     action.add_argument("--status-event", type=parse_event_id)
     action.add_argument("--replay-event", type=parse_event_id)
@@ -27,8 +28,15 @@ def main():
     engine = None
     app = None
     try:
-        engine = create_database_engine(DatabaseSettings())
-        store = NotificationDispatchStore(create_session_factory(engine))
+        if args.analysis:
+            from opsdesk.db.repositories.analysis_dispatch import AnalysisDispatchStore
+            from opsdesk.jobs.analysis_simulation import simulation_engine
+
+            engine = simulation_engine()
+            store = AnalysisDispatchStore(create_session_factory(engine))
+        else:
+            engine = create_database_engine(DatabaseSettings())
+            store = NotificationDispatchStore(create_session_factory(engine))
         if args.list_failed:
             print(json.dumps(store.list_failed(limit=args.limit)))
         elif args.status_event:
@@ -41,12 +49,18 @@ def main():
         else:
             from opsdesk.jobs.app import create_celery
             from opsdesk.jobs.config import JobSettings
-            from opsdesk.jobs.publisher import CeleryNotificationPublisher
+            from opsdesk.jobs.publisher import (
+                CeleryAnalysisPublisher,
+                CeleryNotificationPublisher,
+            )
 
             app = create_celery(JobSettings())
-            counts = dispatch_batch(
-                store, CeleryNotificationPublisher(app), limit=args.limit
+            publisher = (
+                CeleryAnalysisPublisher
+                if args.analysis
+                else CeleryNotificationPublisher
             )
+            counts = dispatch_batch(store, publisher(app), limit=args.limit)
             print(json.dumps(counts))
             if counts["pending"] or counts["failed"] or counts["lost"]:
                 return 1

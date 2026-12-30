@@ -1,6 +1,16 @@
-# Project status — 29 December 2026
+# Project status — 30 December 2026
 
 ## Current checkpoint — Week 23
+
+The [delivery test](background-jobs.md#analysis-delivery-test) used the real
+dispatcher, Redis and a separate Celery process. One authorized job produced
+one fake provider call and one pending suggestion. The other lost membership
+after publication and produced neither. Both tickets kept their priorities.
+The worker also discarded a response when membership changed during inference.
+Analysis delivery requires explicit test settings. Live analysis workers,
+interruption recovery, staff decisions and deployment remain open.
+
+## Historical checkpoint — Week 23 · 29 December 2026
 
 The [analysis job and outbox schema](ticket-suggestions.md#analysis-job-storage)
 reached `d12026d00104` on the guarded local test database. The storage tests

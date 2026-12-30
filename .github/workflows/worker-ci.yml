@@ -57,6 +57,8 @@ jobs:
               uv sync --locked --no-cache
               echo migrate > /reports/stage.txt
               /tmp/venv/bin/python scripts/ci/run_postgresql.py migrate
+              echo analysis-delivery > /reports/stage.txt
+              OPSDESK_RUN_ANALYSIS_DELIVERY=1 PYTEST_ADDOPTS="-s -k test_analysis_delivery" /tmp/venv/bin/python scripts/ci/run_postgresql.py data
               echo delivery > /reports/stage.txt
               /tmp/venv/bin/python scripts/ci/worker_smoke.py /reports/delivery.json
               echo missing-worker-probe > /reports/stage.txt

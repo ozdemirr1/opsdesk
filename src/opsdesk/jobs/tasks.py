@@ -50,3 +50,42 @@ def register_durable_task(app):
             identity,
             self.request.id,
         )
+
+
+ANALYSIS_TASK_NAME = "opsdesk.analysis.process_job"
+
+
+def register_analysis_task(app):
+    @app.task(name=ANALYSIS_TASK_NAME, bind=True, max_retries=0, shared=False)
+    def process_job(self, job_id: str):
+        from uuid import UUID
+
+        from opsdesk.db.session import create_session_factory
+        from opsdesk.jobs.analysis import process_analysis
+        from opsdesk.jobs.analysis_simulation import (
+            simulate_suggestion,
+            simulation_engine,
+        )
+
+        if not isinstance(job_id, str):
+            raise ValueError("A job UUID is required")
+        try:
+            identity = UUID(job_id)
+        except ValueError:
+            raise ValueError("A job UUID is required") from None
+        try:
+            engine = simulation_engine()
+            try:
+                outcome = process_analysis(
+                    create_session_factory(engine), identity, simulate_suggestion
+                )
+            finally:
+                engine.dispose()
+        except Exception:
+            raise RuntimeError("Analysis worker failed; details withheld") from None
+        logger.info(
+            "analysis_finished job_id=%s task_id=%s outcome=%s",
+            identity,
+            self.request.id,
+            outcome,
+        )

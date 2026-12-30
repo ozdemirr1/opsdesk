@@ -55,8 +55,8 @@ ticket. Recheck permissions and ticket state under lock before deciding.
 | `pending → rejected` | Keep the current priority. | Save the reviewer membership and time. |
 
 A second reviewer must see the existing decision after the first commit.
-A provider refusal produces no suggestion to review. Analysis worker processing
-and staff decision endpoints remain future work.
+A provider refusal produces no suggestion to review. Staff decision endpoints
+remain future work.
 
 ## PostgreSQL storage
 
@@ -122,8 +122,9 @@ or mismatched jobs. A successful read returns 200 even for a failed job.
 It adds start and finish times, a safe error on failure and the current
 review state when a completed job has a matching suggestion.
 
-The analysis dispatcher and worker remain pending. Newly accepted jobs stay
-queued. Tests seed later states directly. Staff review is planned as
+The [worker test](background-jobs.md#analysis-delivery-test) exercises these
+states through Redis with a fake provider. Normal environments still leave
+analysis jobs queued. Staff review is planned as
 `POST /organizations/{organization_id}/tickets/{ticket_id}/suggestions/{suggestion_id}/decision`
 with only an accepted or rejected decision.
 
@@ -186,8 +187,33 @@ and a ticket transaction bound to the same dedicated synchronous Session.
    Staff can read historical suggestions after a ticket closes.
 
 The snapshot covers the ticket row. Related comments have their own lifecycle.
-The pending record retains the original priority for later review. Worker
-dispatch and staff acceptance or rejection remain separate work.
+The pending record retains the original priority for later review. Staff
+acceptance and rejection remain separate work.
+
+## Analysis worker transactions
+
+The [worker](../src/opsdesk/jobs/analysis.py) owns its transactions. It
+shares the synchronous access checks and repository. Calling the synchronous
+service's commit inside the worker would make the suggestion visible before
+the job could finish.
+
+1. Lock a queued job by UUID. Recheck the user, organization, original
+   membership, staff role, ticket visibility and state. Commit either a
+   terminal failure or `running` with a start time. Keep a frozen ticket.
+2. Close the session. Pass only the title and description to the simulated
+   provider. Validate the returned suggestion. A timeout yields
+   `outcome_unknown` because the provider might have received the request.
+3. Lock the running job in a fresh transaction. Repeat the access checks
+   and compare the ticket row, including `updated_at`, with the snapshot.
+   On success, flush the pending suggestion and commit it together with
+   `completed`. On revocation or a stale ticket, discard the result.
+   A persistence error rolls back both writes before the worker attempts
+   to record `internal_error` in a fresh transaction.
+
+The [transaction tests](../tests/integration/test_analysis_worker.py)
+change access from a second session during a call and inject an error after
+the insert flush. A stopped worker can still strand a running job. Recovery
+and concurrent delivery need separate checks.
 
 The [service tests](../tests/test_ticket_suggestion_service.py) exercise
 permission changes and validation. The [PostgreSQL tests](../tests/integration/test_ticket_suggestion_service.py)

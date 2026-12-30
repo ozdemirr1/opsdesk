@@ -16,3 +16,4 @@ class JobSettings(BaseSettings):
     socket_timeout_seconds: float = Field(default=3, ge=0.1, le=10)
 
     enable_lab_tasks: bool = False
+    enable_analysis_simulation: bool = False

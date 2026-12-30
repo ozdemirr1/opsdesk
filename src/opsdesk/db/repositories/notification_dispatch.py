@@ -1,106 +1,24 @@
 """Short PostgreSQL claims; broker IO never runs under these row locks."""
 
-from datetime import timedelta
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select, text, update
+from sqlalchemy import func, select
 
 from opsdesk.db.models import NotificationEventRow as Event
 from opsdesk.db.models import NotificationResultRow as Result
-from opsdesk.jobs.dispatch import (
-    LEASE_SECONDS,
-    MAX_ATTEMPTS,
-    DispatchClaim,
-    ExhaustedClaim,
-)
+from opsdesk.db.repositories.dispatch import DispatchStore
 
 
 class ReplayRejected(ValueError):
     pass
 
 
-class NotificationDispatchStore:
-    def __init__(self, factory):
-        self.factory = factory
+class NotificationDispatchStore(DispatchStore):
+    model = Event
+    key_name = "event_id"
 
-    @staticmethod
-    def _bound(session):
-        session.execute(text("SET LOCAL lock_timeout = '2s'"))
-        session.execute(text("SET LOCAL statement_timeout = '3s'"))
-
-    def claim_next(self) -> DispatchClaim | ExhaustedClaim | None:
-        with self.factory.begin() as session:
-            self._bound(session)
-            now = session.scalar(select(func.clock_timestamp()))
-            row = session.scalar(
-                select(Event)
-                .where(
-                    or_(
-                        and_(
-                            Event.dispatch_state == "pending",
-                            Event.next_attempt_at <= now,
-                        ),
-                        and_(
-                            Event.dispatch_state == "claimed", Event.lease_until <= now
-                        ),
-                    )
-                )
-                .order_by(Event.next_attempt_at, Event.created_at, Event.event_id)
-                .with_for_update(skip_locked=True)
-                .limit(1)
-            )
-            if row is None:
-                return None
-            if row.attempts >= MAX_ATTEMPTS:
-                row.dispatch_state = "failed"
-                row.claim_token = None
-                row.lease_until = None
-                row.last_error_code = "lease_expired"
-                return ExhaustedClaim(row.event_id)
-            token = uuid4()
-            if row.dispatch_state == "claimed":
-                row.last_error_code = "lease_expired"
-            row.dispatch_state = "claimed"
-            row.attempts += 1
-            row.total_attempts += 1
-            row.claim_token = token
-            row.lease_until = now + timedelta(seconds=LEASE_SECONDS)
-            return DispatchClaim(row.event_id, token, row.attempts)
-
-    def finish(self, claim: DispatchClaim, *, error_code=None, retryable=True) -> str:
-        if error_code not in (None, "broker_unavailable", "publish_error"):
-            raise ValueError("Unsupported dispatch error code")
-        state = (
-            "published"
-            if error_code is None
-            else ("pending" if retryable and claim.attempt < MAX_ATTEMPTS else "failed")
-        )
-        values = dict(
-            dispatch_state=state,
-            claim_token=None,
-            lease_until=None,
-            last_error_code=error_code,
-            published_at=func.clock_timestamp() if state == "published" else None,
-        )
-        if state == "pending":
-            values["next_attempt_at"] = func.clock_timestamp() + timedelta(
-                seconds=5 * claim.attempt
-            )
-        with self.factory.begin() as session:
-            self._bound(session)
-            changed = session.execute(
-                update(Event)
-                .where(
-                    Event.event_id == claim.event_id,
-                    Event.dispatch_state == "claimed",
-                    Event.claim_token == claim.token,
-                    Event.attempts == claim.attempt,
-                    Event.lease_until > func.clock_timestamp(),
-                )
-                .values(**values)
-                .returning(Event.event_id)
-            ).scalar_one_or_none()
-        return state if changed is not None else "lost"
+    def on_claim(self, row):
+        row.total_attempts += 1
 
     def status(self, event_id: UUID) -> dict:
         with self.factory.begin() as session:

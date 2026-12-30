@@ -2,12 +2,18 @@ from celery import Celery
 
 from opsdesk.config import Settings
 from opsdesk.jobs.config import JobSettings
-from opsdesk.jobs.tasks import register_durable_task, register_tasks
+from opsdesk.jobs.tasks import (
+    register_analysis_task,
+    register_durable_task,
+    register_tasks,
+)
 
 
 def create_celery(settings: JobSettings) -> Celery:
     if settings.enable_lab_tasks and Settings().environment == "production":
         raise ValueError("Lab tasks are forbidden in production")
+    if settings.enable_analysis_simulation and Settings().environment != "test":
+        raise ValueError("Analysis simulation requires the test environment")
     app = Celery(
         "opsdesk.jobs",
         broker=f"redis://{settings.broker_host}:{settings.broker_port}/0",
@@ -33,6 +39,8 @@ def create_celery(settings: JobSettings) -> Celery:
     )
     register_tasks(app)
     register_durable_task(app)
+    if settings.enable_analysis_simulation:
+        register_analysis_task(app)
     if settings.enable_lab_tasks:
         from opsdesk.jobs.lab_tasks import register_lab_tasks
 
