@@ -23,7 +23,12 @@ review while leaving the ticket unchanged.
 - **Workspace isolation.** FastAPI checks organization membership, role and
   ticket visibility for each protected ticket operation.
 - **AI suggestions.** A Python service validates structured OpenAI responses and
-  stores pending suggestions in PostgreSQL. The dashboard does not yet expose this workflow.
+  stores pending suggestions in PostgreSQL. Staff can [request analysis and
+  read job status](docs/ticket-suggestions.md#analysis-request-api) via HTTP.
+  A [guarded delivery test](docs/background-jobs.md#analysis-delivery-test)
+  runs the dispatcher, Redis and Celery with a fake provider. Normal workers
+  leave analysis jobs queued.
+  Dashboard controls and review actions are planned.
 - **Reliable notifications.** Ticket creation and its notification event commit
   together. A Celery worker records one simulation result per event, even on redelivery.
 
@@ -45,6 +50,9 @@ flowchart TB
     Dispatch -->|Publish| Broker["Redis broker"]
     Broker --> Worker["Celery worker"]
     Worker -->|Notification simulation result| DB
+    Worker -->|Test only, authorized ticket text| Fake["Fake provider adapter"]
+    Fake -->|Validated proposal| Worker
+    Worker -->|Test only, pending suggestion and completed job| DB
     AI["Synchronous suggestion service"] -->|Ticket title and description| Model["OpenAI Responses API"]
     Model -->|Structured output| Validation["Pydantic validation"]
     Validation -->|Access and freshness recheck| AI
@@ -163,7 +171,7 @@ The API exposes 13 business operations and two health checks. The latest
 | --- | --- | --- |
 | Workspaces | Registration, login, organization creation and selection | Membership and ownership changes |
 | Tickets | Create, read, search, filter, comment and update priority | Assignment and full status transitions |
-| AI | Synchronous generation, validation, pending storage and scoped reads | Background analysis, review endpoints and staff decisions in the UI |
+| AI | Validated suggestions, scoped reads and test-only worker delivery | Live worker integration, review endpoints and staff decisions in the UI |
 | Operations | Local Compose, migration gates and worker recovery checks | Dispatcher scheduling and hosted rollout checks |
 
 ## Current availability — 6 December 2026

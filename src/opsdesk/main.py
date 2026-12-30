@@ -24,6 +24,7 @@ from opsdesk.identity.router import router as identity_router
 from opsdesk.identity.token_config import TokenSettings
 from opsdesk.identity.tokens import Clock, utc_now
 from opsdesk.organizations.router import router as organizations_router
+from opsdesk.tickets.analysis_router import router as analysis_router
 from opsdesk.tickets.router import router as tickets_router
 from opsdesk.tickets.stats_cache import StatsCacheSettings, create_cache
 
@@ -100,6 +101,8 @@ def create_app(
         lifespan=lifespan,
     )
 
+    app.state.analysis_user_hourly_limit = settings.analysis_user_hourly_limit
+    app.state.analysis_org_hourly_limit = settings.analysis_org_hourly_limit
     app.state.auth_limiter = auth_limiter
     app.state.stats_cache = stats_cache
     app.state.session_factory = session_factory
@@ -112,6 +115,7 @@ def create_app(
     app.include_router(identity_router)
     app.include_router(organizations_router)
     app.include_router(tickets_router)
+    app.include_router(analysis_router)
     app.include_router(comments_router)
     app.include_router(health_router)
 

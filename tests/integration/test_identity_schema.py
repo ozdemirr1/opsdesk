@@ -20,7 +20,7 @@ def test_initial_identity_schema_exists(integration_engine):
         revision = connection.execute(
             text("SELECT version_num FROM public.alembic_version")
         ).scalar_one()
-        assert revision == "c92026d00103"
+        assert revision == "d12026d00104"
 
         inspector = inspect(connection)
         actual_tables = set(inspector.get_table_names(schema="public"))
@@ -83,4 +83,9 @@ def test_membership_composite_unique_constraints_exist(integration_engine):
         assert constraints["uq_memberships_org_membership"] == [
             "organization_id",
             "membership_id",
+        ]
+        assert constraints["uq_memberships_org_membership_user"] == [
+            "organization_id",
+            "membership_id",
+            "user_id",
         ]

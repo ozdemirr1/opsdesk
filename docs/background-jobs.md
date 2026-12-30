@@ -1,5 +1,41 @@
 # Background jobs
 
+## Analysis delivery test
+
+Use an empty, disposable `opsdesk_product_test` database with the
+[guarded test settings](development.md#database-configuration-and-test-execution)
+and a separate disposable Redis broker on loopback. The data suite clears
+test rows. Run one suite at a time. Set `TEST_BROKER_PORT` to that broker's
+published port.
+
+```sh
+OPSDESK_RUN_ANALYSIS_DELIVERY=1 \
+OPSDESK_JOBS_BROKER_HOST=127.0.0.1 \
+OPSDESK_JOBS_BROKER_PORT="${TEST_BROKER_PORT:?set an isolated Redis port}" \
+PYTEST_ADDOPTS="-s -k test_analysis_delivery" \
+.venv/bin/python scripts/ci/run_postgresql.py data
+```
+
+The [test](../tests/integration/test_analysis_delivery.py) creates two jobs
+through FastAPI, invokes the one-shot dispatcher with `--analysis` and
+inspects the Redis messages on a unique queue. Each task has one argument,
+the job UUID. After one membership is disabled, a separate Celery worker
+consumes both jobs. The subprocesses use `OPSDESK_ENVIRONMENT=test` and
+`OPSDESK_JOBS_ENABLE_ANALYSIS_SIMULATION=1`. The fake provider logs a task ID
+per invocation and needs no API key. The normal worker omits this task.
+
+| Access at execution | Outbox | Job | Fake calls | Pending suggestions |
+| --- | --- | --- | ---: | ---: |
+| Active staff member | published | completed | 1 | 1 |
+| Membership removed while queued | published | failed / access_denied | 0 | 0 |
+
+The dispatcher records broker acceptance as `published`. It shares bounded
+leases and publication attempts with notifications. Terminal publication
+failure only marks a still-queued job as failed. Broker acceptance alone
+cannot confirm execution. The [worker transactions](ticket-suggestions.md#analysis-worker-transactions)
+protect the result if access changes after the provider call starts.
+No scheduled dispatcher or paid analysis worker is enabled here.
+
 ## Historical foundation — planned 24 November
 
 Implemented locally on 29 November 2026. This first slice only logs a synthetic

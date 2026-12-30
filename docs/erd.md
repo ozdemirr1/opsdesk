@@ -1,7 +1,7 @@
 # Relational ERD
 
-The diagram shows the eight application tables through Alembic revision
-`c92026d00103`. It covers keys and relationships in source. See the
+The diagram shows the ten application tables through Alembic revision
+`d12026d00104`. It covers keys and relationships in source. See the
 [relational model](relational-model.md) for column rules and
 [project status](project-status.md) for dated environment checks.
 Attachment metadata remains a [design proposal](relational-model.md#attachments).
@@ -18,6 +18,9 @@ erDiagram
     ORGANIZATION_MEMBERSHIPS ||..o{ COMMENTS : authors
     TICKETS ||..o{ NOTIFICATION_EVENTS : emits
     NOTIFICATION_EVENTS ||--o| NOTIFICATION_RESULTS : records
+    TICKETS ||..o{ ANALYSIS_JOBS : targets
+    ORGANIZATION_MEMBERSHIPS ||..o{ ANALYSIS_JOBS : requests
+    ANALYSIS_JOBS ||..o| ANALYSIS_OUTBOX : schedules
     TICKETS ||..o{ TICKET_SUGGESTIONS : receives
     ORGANIZATION_MEMBERSHIPS |o..o{ TICKET_SUGGESTIONS : reviews
 
@@ -53,6 +56,19 @@ erDiagram
     NOTIFICATION_RESULTS {
         uuid event_id PK, FK
     }
+    ANALYSIS_JOBS {
+        uuid job_id PK
+        bigint organization_id FK
+        bigint ticket_id FK
+        bigint user_id FK
+        bigint requested_by_membership_id FK
+        text idempotency_key
+    }
+    ANALYSIS_OUTBOX {
+        uuid outbox_id PK
+        bigint organization_id FK
+        uuid job_id FK, UK
+    }
     TICKET_SUGGESTIONS {
         bigint suggestion_id PK
         bigint organization_id FK
@@ -78,7 +94,7 @@ erDiagram
   review time. Accepted and rejected rows require both. The schema supports
   these states while the current service stops at pending storage.
 - The unique job UUID limits stored rows to one per job. It is supplied by
-  the caller. There is no job table or foreign key to a notification event.
+  the synchronous caller. The suggestion UUID has no foreign key to analysis jobs.
   See the [suggestion contract](ticket-suggestions.md#postgresql-storage).
 - Repeated FK markers do not define composite groups. All participant relationships
   include the same organization_id as the record's parent context.
@@ -90,8 +106,11 @@ erDiagram
 | organization_memberships | (user_id, organization_id) | One membership per User-Organization pair across states |
 | organization_memberships | (organization_id, membership_id) | Target for organization-scoped participant FKs |
 | tickets | (organization_id, ticket_id) | Target for organization-scoped child FKs |
+| organization_memberships | (organization_id, membership_id, user_id) | Requesting user and membership must match |
+| analysis_jobs | (organization_id, user_id, idempotency_key) | Deduplicate a request across tickets |
+| analysis_jobs | (organization_id, job_id) | Target for the outbox FK |
 
-The last two groups are structural FK targets, not new business uniqueness rules.
+The composite keys containing a primary key support scoped foreign keys.
 See the [foreign key inventory](relational-model.md#foreign-key-inventory) for the
 exact source/target column pairs. Every listed FK uses ON DELETE RESTRICT.
 

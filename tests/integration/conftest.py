@@ -12,7 +12,7 @@ from opsdesk.db.connection import (
 )
 from opsdesk.db.session import create_session_factory
 
-HEAD_REVISION = "c92026d00103"
+HEAD_REVISION = "d12026d00104"
 
 
 @contextmanager
@@ -109,6 +109,8 @@ def identity_scope(integration_engine, request):
 
                     connection.execute(text("DELETE FROM public.notification_results"))
                     connection.execute(text("DELETE FROM public.notification_events"))
+                    connection.execute(text("DELETE FROM public.analysis_outbox"))
+                    connection.execute(text("DELETE FROM public.analysis_jobs"))
                     connection.execute(text("DELETE FROM public.ticket_suggestions"))
                     connection.execute(text("DELETE FROM public.comments"))
                     connection.execute(text("DELETE FROM public.tickets"))

@@ -17,7 +17,14 @@ pytestmark = [
 ]
 
 
-def test_suggestion_migration_round_trip(request):
+@pytest.mark.parametrize(
+    ("revision", "removed"),
+    [
+        ("c92026d00103", {"analysis_jobs", "analysis_outbox"}),
+        ("b82026d00102", {"analysis_jobs", "analysis_outbox", "ticket_suggestions"}),
+    ],
+)
+def test_suggestion_migration_round_trip(request, revision, removed):
     engine = create_integration_engine(IntegrationDatabaseSettings())
     config = Config("alembic.ini")
     try:
@@ -38,7 +45,7 @@ def test_suggestion_migration_round_trip(request):
                 connection.scalar(
                     text("SELECT version_num FROM public.alembic_version")
                 )
-                == "c92026d00103"
+                == "d12026d00104"
             )
             assert (
                 connection.scalar(
@@ -46,13 +53,30 @@ def test_suggestion_migration_round_trip(request):
                 )
                 == 0
             )
+            assert (
+                connection.scalar(text("SELECT count(*) FROM public.analysis_jobs"))
+                == 0
+            )
             tables = set(inspect(connection).get_table_names(schema="public"))
         try:
-            command.downgrade(config, "b82026d00102")
+            command.downgrade(config, revision)
             with engine.connect() as connection:
-                assert set(
-                    inspect(connection).get_table_names(schema="public")
-                ) == tables - {"ticket_suggestions"}
+                assert (
+                    set(inspect(connection).get_table_names(schema="public"))
+                    == tables - removed
+                )
+                assert (
+                    connection.scalar(
+                        text("SELECT version_num FROM public.alembic_version")
+                    )
+                    == revision
+                )
+                assert "uq_memberships_org_membership_user" not in {
+                    item["name"]
+                    for item in inspect(connection).get_unique_constraints(
+                        "organization_memberships"
+                    )
+                }
         finally:
             try:
                 command.upgrade(config, "head")
